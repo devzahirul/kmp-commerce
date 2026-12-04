@@ -1,5 +1,5 @@
 // Root project: declares plugin versions once (apply false) so every module shares one classloader,
-// and wires repo-wide quality gates (formatting, static analysis, coverage). See docs/adr/0009-quality-gates.md.
+// and wires repo-wide quality gates (formatting, static analysis, coverage). See docs/adr/0010-quality-gates-and-ci-cd.md.
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.serialization) apply false

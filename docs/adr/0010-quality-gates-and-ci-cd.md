@@ -1,0 +1,41 @@
+# ADR-0010: Quality gates and CI/CD on GitHub Actions
+
+- Status: Accepted
+- Date: 2026-12-04
+
+## Context
+Quality that depends on people remembering to run checks decays. Releases built on laptops are
+not reproducible.
+
+## Decision
+**Quality gates (all fail the build):**
+- `allWarningsAsErrors` in every Kotlin compilation.
+- **ktlint** (`ktlint_official` style; config in `.editorconfig`, shared with the IDE).
+- **detekt 2** with a documented config. Detekt's aggregate `detekt` task does **not** analyse
+  KMP source sets (verified: it passed while per-source-set tasks reported 300+ findings), so the
+  root build wires all per-source-set tasks into it. Findings were fixed, not baselined.
+- **Kover** aggregated coverage, **≥ 85% lines** (currently ~95%); composables excluded because
+  they are verified by UI tests and Kover line metrics for Compose lambdas are misleading.
+- Android Lint with `abortOnError` and `checkDependencies`.
+
+**CI (`ci.yml`)** on every PR and push to `main`, four parallel jobs: static analysis; JVM tests +
+coverage (summary in the job page); Android lint + debug + **minified release** build (catches R8
+breakage before release day); iOS on macOS (native tests, framework link, XcodeGen + xcodebuild).
+
+**CD (`release.yml`)** on `v*.*.*` tags: re-verify, then build Android APK/AAB (signed if secrets
+exist), desktop installers on Linux/macOS/Windows, an iOS simulator app, and publish a GitHub
+Release with generated notes. Version comes from the tag.
+
+**Supply-chain hygiene:** actions pinned to commit SHAs; `permissions: contents: read` by
+default, write only in the publish job; Gradle wrapper validated by `setup-gradle`; secrets only
+via encrypted secrets; Dependabot for Gradle and Actions; Gradle cache written only from `main`.
+
+## Alternatives considered
+- **Bitrise / Codemagic** — strong mobile tooling, but another vendor; GitHub Actions is where the
+  code and reviews live, and has macOS runners.
+- **Fastlane** — useful when store uploads are added; unnecessary for building artifacts.
+- **Running iOS on every job** — macOS minutes cost ~10× Linux; only iOS-specific work runs there.
+
+## Consequences
++ `main` is always releasable; a release is a tag.
+− macOS job is the slowest (~15–25 min). If not done: broken builds discovered by the next person.

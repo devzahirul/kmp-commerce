@@ -1,0 +1,29 @@
+# Weekly, grouped updates keep the toolchain current without PR spam.
+# Kotlin, Compose and AGP move together (compiler/plugin compatibility), so they are grouped.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      kotlin-toolchain:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "org.jetbrains.compose*"
+          - "com.android.tools.build*"
+          - "com.android.*"
+      ktor:
+        patterns: ["io.ktor*"]
+      androidx:
+        patterns: ["androidx.*", "org.jetbrains.androidx.*"]
+      testing-and-quality:
+        patterns: ["app.cash.turbine*", "dev.detekt*", "org.jlleitschuh*", "org.jetbrains.kotlinx.kover*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

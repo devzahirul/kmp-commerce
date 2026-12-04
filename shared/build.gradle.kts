@@ -69,7 +69,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "KMP Commerce"
-            packageVersion = "1.0.0"
+            // Native installers require MAJOR > 0; release.yml passes the tag version.
+            packageVersion = providers.gradleProperty("commerce.versionName").getOrElse("1.0.0")
         }
     }
 }

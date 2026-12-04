@@ -1,0 +1,144 @@
+# Continuous integration. Every job is a required status check on `main` (see docs/adr/0010-quality-gates-and-ci-cd.md).
+#
+# Design:
+# - Fast feedback first: static analysis and JVM tests run on cheap Linux runners in parallel.
+# - iOS is verified on macOS only for what Linux cannot do (native test execution, framework link,
+#   Xcode build). macOS minutes cost 10x, so that job is the only one on macOS.
+# - Third-party actions are pinned to full commit SHAs (tag in comment) to prevent tag-hijack
+#   supply-chain attacks; Dependabot bumps them.
+# - Least privilege: the workflow token is read-only.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Superseded PR builds are cancelled; main builds always finish so every commit has a verdict.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # CI runs are ephemeral: no daemon, no file-system watching; keep the logs readable.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
+  JAVA_VERSION: "21"
+
+jobs:
+  static-analysis:
+    name: Static analysis (ktlint, detekt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      # Also validates gradle-wrapper.jar checksums against Gradle's published list.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: ./gradlew ktlintCheck detekt --continue
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: static-analysis-reports
+          path: "**/build/reports/{ktlint,detekt}/**"
+
+  test:
+    name: Unit, integration & UI tests (JVM) + coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # desktopTest = the shared commonTest suite + Compose UI tests + E2E journey on the JVM.
+      # testAndroidHostTest = the same commonTest suite against the Android variant of each module.
+      - run: ./gradlew desktopTest testAndroidHostTest koverXmlReport koverHtmlReport koverVerify --continue
+      - name: Coverage summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET, os
+          p = "build/reports/kover/report.xml"
+          if os.path.exists(p):
+              r = ET.parse(p).getroot()
+              print("| Counter | Covered |\n|---|---|")
+              for c in r.findall("counter"):
+                  m, cv = int(c.get("missed")), int(c.get("covered"))
+                  print(f"| {c.get('type')} | {cv / (m + cv) * 100:.1f}% |")
+          PY
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-and-coverage-reports
+          path: |
+            **/build/reports/tests/**
+            **/build/test-results/**
+            build/reports/kover/**
+
+  android:
+    name: Android (lint, debug + minified release build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # Building release on every PR catches R8/keep-rule breakage before it reaches a tag.
+      - run: ./gradlew :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-apks
+          path: androidApp/build/outputs/apk/**/*.apk
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-lint-report
+          path: androidApp/build/reports/lint-results-*.html
+
+  ios:
+    name: iOS (native tests, framework, Xcode build)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      # Runs the full commonTest suite on Kotlin/Native (different memory model, different stdlib).
+      - run: ./gradlew iosSimulatorArm64Test --continue
+      - name: Generate Xcode project
+        run: brew install xcodegen && xcodegen generate --spec iosApp/project.yml --project iosApp
+      # The Xcode build phase invokes Gradle (embedAndSignAppleFrameworkForXcode), so this also
+      # proves the Kotlin framework links and the Swift app compiles against its API.
+      - name: Build iOS app (simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO | tail -n 200
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-reports
+          path: "**/build/reports/tests/**"

@@ -1,5 +1,5 @@
 # Single source of truth for every dependency and plugin version.
-# Versions verified against Maven Central / Google Maven on 2026-12-04 (see docs/adr/0002-toolchain.md).
+# Versions verified against Maven Central / Google Maven on 2026-12-04 (see docs/adr/0002-toolchain-and-targets.md).
 # Dependabot keeps this file current (see .github/dependabot.yml).
 
 [versions]
