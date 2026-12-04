@@ -24,7 +24,7 @@ class NavigatorTest {
     }
 
     @Test
-    fun `navigating to the current route is a no-op (double tap protection)`() {
+    fun `navigating to the current route is a no-op double tap protection`() {
         navigator.navigate(Route.ProductDetail("p1"))
         navigator.navigate(Route.ProductDetail("p1"))
         assertEquals(2, navigator.backStack.size)
@@ -37,7 +37,7 @@ class NavigatorTest {
     }
 
     @Test
-    fun `after sign in, login is replaced by the protected destination`() {
+    fun `after sign in login is replaced by the protected destination`() {
         navigator.navigate(Route.Cart)
         navigator.navigate(Route.Checkout)
         signedIn = true
@@ -88,7 +88,7 @@ class NavigatorTest {
     }
 
     @Test
-    fun `back stack round-trips through serialization (process death)`() {
+    fun `back stack round-trips through serialization process death`() {
         val stack = listOf(Route.Catalog, Route.ProductDetail("p1"), Route.Login(next = Route.Checkout))
         assertEquals(stack, Navigator.decode(Navigator.encode(stack)))
     }

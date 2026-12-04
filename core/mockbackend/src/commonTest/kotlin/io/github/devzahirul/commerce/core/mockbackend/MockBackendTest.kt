@@ -83,7 +83,7 @@ class MockBackendTest {
         }
 
     @Test
-    fun `search, category filter and sorting`() =
+    fun `search category filter and sorting`() =
         runTest {
             val api = api()
             val books = api.products(0, 50, null, "books", "PRICE_LOW_TO_HIGH").getOrNull()!!.items

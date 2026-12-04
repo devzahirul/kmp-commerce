@@ -52,7 +52,7 @@ class CommerceApiTest {
         """.trimIndent()
 
     @Test
-    fun `products request carries paging, search, category and sort`() =
+    fun `products request carries paging search category and sort`() =
         runTest {
             val result =
                 api { json("""{"items":[$productJson],"page":0,"pageSize":20,"total":1}""") }
@@ -165,7 +165,7 @@ class CommerceApiTest {
         }
 
     @Test
-    fun `malformed success body maps to Unknown, not a crash`() =
+    fun `malformed success body maps to Unknown not a crash`() =
         runTest {
             val result = api { json("""{"not":"a product"}""") }.product("p1")
             assertIs<AppResult.Failure>(result)

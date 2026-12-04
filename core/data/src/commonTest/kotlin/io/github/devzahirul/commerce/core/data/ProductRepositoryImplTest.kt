@@ -37,7 +37,7 @@ class ProductRepositoryImplTest {
         }
 
     @Test
-    fun `query maps to filtered, sorted results`() =
+    fun `query maps to filtered sorted results`() =
         runTest {
             val items =
                 repo(harness())

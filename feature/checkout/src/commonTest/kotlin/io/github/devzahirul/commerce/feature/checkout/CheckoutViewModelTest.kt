@@ -55,7 +55,7 @@ class CheckoutViewModelTest {
         }
 
     @Test
-    fun `valid promo updates totals, invalid shows error`() =
+    fun `valid promo updates totals invalid shows error`() =
         runViewModelTest {
             val vm = vm()
             vm.onAction(CheckoutAction.PromoChanged("save10"))

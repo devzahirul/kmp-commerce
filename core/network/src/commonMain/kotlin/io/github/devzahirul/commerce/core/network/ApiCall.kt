@@ -15,8 +15,9 @@ import kotlinx.serialization.SerializationException
 /**
  * The single exception boundary of the networking layer: everything that can go wrong on the wire
  * becomes an [AppError]. Cancellation is always rethrown to keep structured concurrency intact.
+ * Transport exceptions are deliberately translated (not propagated), hence the suppressions:
+ * callers never see Ktor types.
  */
-// Transport exceptions are deliberately translated into typed AppErrors; callers never see Ktor types.
 @Suppress("TooGenericExceptionCaught", "SwallowedException")
 suspend fun <T> apiCall(block: suspend () -> T): AppResult<T> =
     try {
