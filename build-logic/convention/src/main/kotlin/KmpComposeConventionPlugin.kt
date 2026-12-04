@@ -19,6 +19,8 @@ class KmpComposeConventionPlugin : Plugin<Project> {
                 // Required so Compose Multiplatform resources are packaged into the Android AAR.
                 androidResources { enable = true }
             }
+            // Every compose module has material3 on the classpath, so this opt-in always resolves.
+            compilerOptions.optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
             sourceSets.getByName("commonMain").dependencies {
                 implementation(libs.lib("compose-runtime"))
                 implementation(libs.lib("compose-foundation"))
