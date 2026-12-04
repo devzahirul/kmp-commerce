@@ -1,0 +1,15 @@
+.gradle/
+build/
+!src/**/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.kotlin/
+xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata
+iosApp/iosApp.xcodeproj/
+/captures
+.cxx/
+*.keystore
+*.jks
