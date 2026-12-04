@@ -16,20 +16,26 @@ sealed interface AppResult<out T> {
     data class Failure(val error: AppError) : AppResult<Nothing>
 }
 
-inline fun <T, R> AppResult<T>.map(transform: (T) -> R): AppResult<R> = when (this) {
-    is AppResult.Success -> AppResult.Success(transform(value))
-    is AppResult.Failure -> this
-}
+inline fun <T, R> AppResult<T>.map(transform: (T) -> R): AppResult<R> =
+    when (this) {
+        is AppResult.Success -> AppResult.Success(transform(value))
+        is AppResult.Failure -> this
+    }
 
-inline fun <T, R> AppResult<T>.flatMap(transform: (T) -> AppResult<R>): AppResult<R> = when (this) {
-    is AppResult.Success -> transform(value)
-    is AppResult.Failure -> this
-}
+inline fun <T, R> AppResult<T>.flatMap(transform: (T) -> AppResult<R>): AppResult<R> =
+    when (this) {
+        is AppResult.Success -> transform(value)
+        is AppResult.Failure -> this
+    }
 
-inline fun <T, R> AppResult<T>.fold(onSuccess: (T) -> R, onFailure: (AppError) -> R): R = when (this) {
-    is AppResult.Success -> onSuccess(value)
-    is AppResult.Failure -> onFailure(error)
-}
+inline fun <T, R> AppResult<T>.fold(
+    onSuccess: (T) -> R,
+    onFailure: (AppError) -> R,
+): R =
+    when (this) {
+        is AppResult.Success -> onSuccess(value)
+        is AppResult.Failure -> onFailure(error)
+    }
 
 inline fun <T> AppResult<T>.onSuccess(action: (T) -> Unit): AppResult<T> = also { if (it is AppResult.Success) action(it.value) }
 
@@ -41,10 +47,11 @@ fun AppResult<*>.errorOrNull(): AppError? = (this as? AppResult.Failure)?.error
 
 /** Wraps unexpected throwables as [AppError.Unknown] while always re-throwing cancellation. */
 @Suppress("TooGenericExceptionCaught")
-inline fun <T> runCatchingApp(block: () -> T): AppResult<T> = try {
-    AppResult.Success(block())
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Throwable) {
-    AppResult.Failure(AppError.Unknown(e.message ?: e::class.simpleName.orEmpty()))
-}
+inline fun <T> runCatchingApp(block: () -> T): AppResult<T> =
+    try {
+        AppResult.Success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        AppResult.Failure(AppError.Unknown(e.message ?: e::class.simpleName.orEmpty()))
+    }

@@ -1,0 +1,31 @@
+# Built upon detekt's defaults; only deliberate deviations are listed, each with its reason.
+naming:
+  FunctionNaming:
+    # Composables are PascalCase by Compose convention.
+    ignoreAnnotated: ['Composable']
+  MatchingDeclarationName:
+    active: false # Files group related types (e.g. Repositories.kt, Dtos.kt).
+complexity:
+  LongParameterList:
+    # Composables take many state/lambda params by design (state hoisting).
+    ignoreAnnotated: ['Composable']
+    allowedConstructorParameters: 8
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    active: false # ViewModels/fakes expose cohesive but wide APIs.
+  CyclomaticComplexMethod:
+    ignoreAnnotated: ['Composable']
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreNumbers: ['-1', '0', '1', '2', '10', '100']
+    excludes: ['**/test/**', '**/*Test/**', '**/mockbackend/**', '**/testing/**', '**/designsystem/**', '**/*Screen.kt']
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Preview']
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true # Early-return guards read better than nesting.
+  MaxLineLength:
+    maxLineLength: 140 # Single source of truth with .editorconfig / ktlint.

@@ -42,7 +42,12 @@ import io.github.devzahirul.commerce.core.model.PriceBreakdown
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun CartRoute(onCheckout: () -> Unit, onBrowse: () -> Unit, onProductClick: (String) -> Unit, viewModel: CartViewModel = koinViewModel()) {
+fun CartRoute(
+    onCheckout: () -> Unit,
+    onBrowse: () -> Unit,
+    onProductClick: (String) -> Unit,
+    viewModel: CartViewModel = koinViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     CartScreen(state, viewModel::onAction, onCheckout, onBrowse, onProductClick)
 }
@@ -58,19 +63,31 @@ fun CartScreen(
 ) {
     val summary = state.summary
     when {
-        summary == null -> LoadingState(modifier)
-        summary.cart.isEmpty -> EmptyState("Your cart is empty", "Find something you love.", modifier, "Start shopping", onBrowse)
-        else -> Column(modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(summary.cart.items, key = { it.productId.value }) { item -> CartLine(item, onAction, onProductClick) }
+        summary == null -> {
+            LoadingState(modifier)
+        }
+
+        summary.cart.isEmpty -> {
+            EmptyState("Your cart is empty", "Find something you love.", modifier, "Start shopping", onBrowse)
+        }
+
+        else -> {
+            Column(modifier.fillMaxSize()) {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(summary.cart.items, key = { it.productId.value }) { item -> CartLine(item, onAction, onProductClick) }
+                }
+                CheckoutPanel(summary, onCheckout)
             }
-            CheckoutPanel(summary, onCheckout)
         }
     }
 }
 
 @Composable
-private fun CartLine(item: CartItem, onAction: (CartAction) -> Unit, onProductClick: (String) -> Unit) {
+private fun CartLine(
+    item: CartItem,
+    onAction: (CartAction) -> Unit,
+    onProductClick: (String) -> Unit,
+) {
     Row(Modifier.fillMaxWidth().testTag("cart-line-${item.productId.value}"), verticalAlignment = Alignment.CenterVertically) {
         ProductImage(item.imageUrl, null, Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -97,7 +114,10 @@ private fun CartLine(item: CartItem, onAction: (CartAction) -> Unit, onProductCl
 }
 
 @Composable
-private fun CheckoutPanel(summary: CartSummary, onCheckout: () -> Unit) {
+private fun CheckoutPanel(
+    summary: CartSummary,
+    onCheckout: () -> Unit,
+) {
     Surface(tonalElevation = 3.dp) {
         Column(Modifier.padding(20.dp)) {
             summary.amountToFreeShipping?.let {
@@ -117,7 +137,10 @@ private fun CheckoutPanel(summary: CartSummary, onCheckout: () -> Unit) {
 
 /** Shared with checkout & order screens via copy is avoided: this is the canonical breakdown table. */
 @Composable
-fun PriceBreakdownTable(breakdown: PriceBreakdown, modifier: Modifier = Modifier) {
+fun PriceBreakdownTable(
+    breakdown: PriceBreakdown,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier) {
         BreakdownRow("Subtotal", breakdown.subtotal)
         if (!breakdown.discount.isZero) BreakdownRow("Discount", Money(-breakdown.discount.amountMinor, breakdown.discount.currency))
@@ -129,7 +152,12 @@ fun PriceBreakdownTable(breakdown: PriceBreakdown, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun BreakdownRow(label: String, amount: Money, zeroLabel: String? = null, emphasize: Boolean = false) {
+private fun BreakdownRow(
+    label: String,
+    amount: Money,
+    zeroLabel: String? = null,
+    emphasize: Boolean = false,
+) {
     val style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, style = style, modifier = Modifier.weight(1f))

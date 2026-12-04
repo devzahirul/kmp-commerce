@@ -47,13 +47,17 @@ class FakeProductRepository(
 
     val requestedQueries = mutableListOf<Pair<ProductQuery, Int>>()
 
-    override suspend fun getProducts(query: ProductQuery, page: Int): AppResult<Page<Product>> {
+    override suspend fun getProducts(
+        query: ProductQuery,
+        page: Int,
+    ): AppResult<Page<Product>> {
         requestedQueries += query to page
         gate?.await()
         failure?.let { return AppResult.Failure(it) }
-        val filtered = products
-            .filter { query.categoryId == null || it.category.id == query.categoryId }
-            .filter { query.search.isBlank() || it.title.contains(query.search, ignoreCase = true) }
+        val filtered =
+            products
+                .filter { query.categoryId == null || it.category.id == query.categoryId }
+                .filter { query.search.isBlank() || it.title.contains(query.search, ignoreCase = true) }
         val chunk = filtered.drop(page * pageSize).take(pageSize)
         return AppResult.Success(Page(chunk, page, hasNext = (page + 1) * pageSize < filtered.size))
     }
@@ -99,7 +103,10 @@ class FakeAuthRepository(initial: Session? = null) : AuthRepository {
         state.value = session
     }
 
-    override suspend fun login(email: String, password: String): AppResult<Session> {
+    override suspend fun login(
+        email: String,
+        password: String,
+    ): AppResult<Session> {
         loginAttempts += email to password
         gate?.await()
         failure?.let { return AppResult.Failure(it) }
@@ -108,7 +115,11 @@ class FakeAuthRepository(initial: Session? = null) : AuthRepository {
         return AppResult.Success(session)
     }
 
-    override suspend fun register(name: String, email: String, password: String): AppResult<Session> {
+    override suspend fun register(
+        name: String,
+        email: String,
+        password: String,
+    ): AppResult<Session> {
         gate?.await()
         failure?.let { return AppResult.Failure(it) }
         val session = Session("token-$email", User("u-$email", email, name))
@@ -132,7 +143,10 @@ class FakeOrderRepository : OrderRepository {
     var gate: CompletableDeferred<Unit>? = null
     var nextOrder: (OrderRequest, String) -> Order = { _, key -> TestData.order(id = "order-$key") }
 
-    override suspend fun placeOrder(request: OrderRequest, idempotencyKey: String): AppResult<Order> {
+    override suspend fun placeOrder(
+        request: OrderRequest,
+        idempotencyKey: String,
+    ): AppResult<Order> {
         placedRequests += request to idempotencyKey
         gate?.await()
         placeOrderFailure?.let { return AppResult.Failure(it) }

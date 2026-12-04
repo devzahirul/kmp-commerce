@@ -84,14 +84,31 @@ class CheckoutViewModel(
 
     fun onAction(action: CheckoutAction) {
         when (action) {
-            is CheckoutAction.AddressChanged -> _state.update {
-                it.copy(address = it.address.with(action.field, action.value), fieldErrors = it.fieldErrors - action.field)
+            is CheckoutAction.AddressChanged -> {
+                _state.update {
+                    it.copy(address = it.address.with(action.field, action.value), fieldErrors = it.fieldErrors - action.field)
+                }
             }
-            is CheckoutAction.ShippingSelected -> updatePriced { it.copy(shippingMethod = action.method) }
-            is CheckoutAction.PaymentSelected -> _state.update { it.copy(paymentMethod = action.method) }
-            is CheckoutAction.PromoChanged -> _state.update { it.copy(promoInput = action.code, promoError = null) }
-            CheckoutAction.ApplyPromo -> applyPromo()
-            CheckoutAction.PlaceOrder -> submit()
+
+            is CheckoutAction.ShippingSelected -> {
+                updatePriced { it.copy(shippingMethod = action.method) }
+            }
+
+            is CheckoutAction.PaymentSelected -> {
+                _state.update { it.copy(paymentMethod = action.method) }
+            }
+
+            is CheckoutAction.PromoChanged -> {
+                _state.update { it.copy(promoInput = action.code, promoError = null) }
+            }
+
+            CheckoutAction.ApplyPromo -> {
+                applyPromo()
+            }
+
+            CheckoutAction.PlaceOrder -> {
+                submit()
+            }
         }
     }
 
@@ -126,6 +143,7 @@ class CheckoutViewModel(
                     idempotencyKey = idGenerator.newId()
                     _state.update { it.copy(isPlacingOrder = false, placedOrderId = result.value.id.value) }
                 }
+
                 is AppResult.Failure -> {
                     if (!result.error.isRetryable) idempotencyKey = idGenerator.newId()
                     _state.update {
@@ -142,20 +160,25 @@ class CheckoutViewModel(
     }
 
     /** Any change to cart, shipping or promotion re-prices through the single domain calculator. */
-    private inline fun updatePriced(crossinline transform: (CheckoutUiState) -> CheckoutUiState) = _state.update { old ->
-        val next = transform(old)
-        next.copy(breakdown = priceCalculator.calculate(next.cart.subtotal, next.shippingMethod, next.appliedPromotion))
-    }
+    private inline fun updatePriced(crossinline transform: (CheckoutUiState) -> CheckoutUiState) =
+        _state.update { old ->
+            val next = transform(old)
+            next.copy(breakdown = priceCalculator.calculate(next.cart.subtotal, next.shippingMethod, next.appliedPromotion))
+        }
 }
 
-private fun Address.with(field: String, value: String): Address = when (field) {
-    AddressValidator.FIELD_FULL_NAME -> copy(fullName = value)
-    AddressValidator.FIELD_LINE1 -> copy(line1 = value)
-    AddressValidator.FIELD_CITY -> copy(city = value)
-    AddressValidator.FIELD_POSTAL_CODE -> copy(postalCode = value)
-    AddressValidator.FIELD_COUNTRY -> copy(country = value)
-    FIELD_LINE2 -> copy(line2 = value)
-    else -> this
-}
+private fun Address.with(
+    field: String,
+    value: String,
+): Address =
+    when (field) {
+        AddressValidator.FIELD_FULL_NAME -> copy(fullName = value)
+        AddressValidator.FIELD_LINE1 -> copy(line1 = value)
+        AddressValidator.FIELD_CITY -> copy(city = value)
+        AddressValidator.FIELD_POSTAL_CODE -> copy(postalCode = value)
+        AddressValidator.FIELD_COUNTRY -> copy(country = value)
+        FIELD_LINE2 -> copy(line2 = value)
+        else -> this
+    }
 
 const val FIELD_LINE2 = "line2"

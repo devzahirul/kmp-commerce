@@ -49,13 +49,21 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Stateful entry point: wires the ViewModel. Kept separate so [CatalogScreen] is a pure function of state. */
 @Composable
-fun CatalogRoute(onProductClick: (String) -> Unit, viewModel: CatalogViewModel = koinViewModel()) {
+fun CatalogRoute(
+    onProductClick: (String) -> Unit,
+    viewModel: CatalogViewModel = koinViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     CatalogScreen(state = state, onAction = viewModel::onAction, onProductClick = onProductClick)
 }
 
 @Composable
-fun CatalogScreen(state: CatalogUiState, onAction: (CatalogAction) -> Unit, onProductClick: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CatalogScreen(
+    state: CatalogUiState,
+    onAction: (CatalogAction) -> Unit,
+    onProductClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.fillMaxSize()) {
         OutlinedTextField(
             value = state.query,
@@ -82,7 +90,10 @@ fun CatalogScreen(state: CatalogUiState, onAction: (CatalogAction) -> Unit, onPr
 }
 
 @Composable
-private fun FilterBar(state: CatalogUiState, onAction: (CatalogAction) -> Unit) {
+private fun FilterBar(
+    state: CatalogUiState,
+    onAction: (CatalogAction) -> Unit,
+) {
     var sortMenuOpen by remember { mutableStateOf(false) }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -90,7 +101,11 @@ private fun FilterBar(state: CatalogUiState, onAction: (CatalogAction) -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item {
-            FilterChip(selected = state.selectedCategory == null, onClick = { onAction(CatalogAction.CategorySelected(null)) }, label = { Text("All") })
+            FilterChip(
+                selected = state.selectedCategory == null,
+                onClick = { onAction(CatalogAction.CategorySelected(null)) },
+                label = { Text("All") },
+            )
         }
         items(state.categories, key = { it.id.value }) { category ->
             FilterChip(
@@ -116,12 +131,19 @@ private fun FilterBar(state: CatalogUiState, onAction: (CatalogAction) -> Unit) 
 }
 
 @Composable
-private fun ProductGrid(state: CatalogUiState, onAction: (CatalogAction) -> Unit, onProductClick: (String) -> Unit) {
+private fun ProductGrid(
+    state: CatalogUiState,
+    onAction: (CatalogAction) -> Unit,
+    onProductClick: (String) -> Unit,
+) {
     val gridState = rememberLazyGridState()
     // Prefetch: request the next page when the user is within a few items of the end.
     val shouldLoadMore by remember {
         derivedStateOf {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val last =
+                gridState.layoutInfo.visibleItemsInfo
+                    .lastOrNull()
+                    ?.index ?: 0
             last >= gridState.layoutInfo.totalItemsCount - PREFETCH_DISTANCE
         }
     }
@@ -151,11 +173,12 @@ private fun ProductGrid(state: CatalogUiState, onAction: (CatalogAction) -> Unit
 }
 
 internal val SortOrder.label: String
-    get() = when (this) {
-        SortOrder.RELEVANCE -> "Relevance"
-        SortOrder.PRICE_LOW_TO_HIGH -> "Price: low to high"
-        SortOrder.PRICE_HIGH_TO_LOW -> "Price: high to low"
-        SortOrder.RATING -> "Top rated"
-    }
+    get() =
+        when (this) {
+            SortOrder.RELEVANCE -> "Relevance"
+            SortOrder.PRICE_LOW_TO_HIGH -> "Price: low to high"
+            SortOrder.PRICE_HIGH_TO_LOW -> "Price: high to low"
+            SortOrder.RATING -> "Top rated"
+        }
 
 private const val PREFETCH_DISTANCE = 6

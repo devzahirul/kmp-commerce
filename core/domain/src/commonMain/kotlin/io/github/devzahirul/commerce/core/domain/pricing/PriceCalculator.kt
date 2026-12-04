@@ -7,6 +7,7 @@ import io.github.devzahirul.commerce.core.model.Promotion
 import io.github.devzahirul.commerce.core.model.ShippingMethod
 
 /** Business-configurable pricing rules (would come from remote config in production). */
+@Suppress("MagicNumber") // These defaults *are* the named configuration.
 data class PricingPolicy(
     val currency: Currency = Currency.USD,
     val freeShippingThreshold: Money = Money(5_000, Currency.USD),
@@ -27,25 +28,26 @@ data class PricingPolicy(
  * The client total is an *estimate* for display. The server re-prices authoritatively.
  */
 class PriceCalculator(private val policy: PricingPolicy = PricingPolicy()) {
-
     fun calculate(
         subtotal: Money,
         shippingMethod: ShippingMethod = ShippingMethod.STANDARD,
         promotion: Promotion? = null,
     ): PriceBreakdown {
         val zero = Money.zero(subtotal.currency)
-        val discount = when (promotion) {
-            null -> zero
-            is Promotion.PercentOff -> subtotal.percentOf(promotion.basisPoints)
-            is Promotion.AmountOff -> promotion.amount
-        }.coerceAtMost(subtotal)
+        val discount =
+            when (promotion) {
+                null -> zero
+                is Promotion.PercentOff -> subtotal.percentOf(promotion.basisPoints)
+                is Promotion.AmountOff -> promotion.amount
+            }.coerceAtMost(subtotal)
         val goods = subtotal - discount
-        val shipping = when {
-            subtotal.isZero -> zero
-            shippingMethod == ShippingMethod.EXPRESS -> policy.expressShipping
-            goods >= policy.freeShippingThreshold -> zero
-            else -> policy.standardShipping
-        }
+        val shipping =
+            when {
+                subtotal.isZero -> zero
+                shippingMethod == ShippingMethod.EXPRESS -> policy.expressShipping
+                goods >= policy.freeShippingThreshold -> zero
+                else -> policy.standardShipping
+            }
         val tax = goods.percentOf(policy.taxBasisPoints)
         return PriceBreakdown(subtotal = subtotal, discount = discount, shipping = shipping, tax = tax)
     }

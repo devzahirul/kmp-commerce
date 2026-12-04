@@ -38,9 +38,10 @@ class CartViewModel(
     observeCartSummary: ObserveCartSummaryUseCase,
     private val updateQuantity: UpdateCartQuantityUseCase,
 ) : ViewModel() {
-    val state: StateFlow<CartUiState> = observeCartSummary()
-        .map { CartUiState(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CartUiState())
+    val state: StateFlow<CartUiState> =
+        observeCartSummary()
+            .map { CartUiState(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CartUiState())
 
     /** Serialises mutations so rapid taps apply in order against fresh persisted state. */
     private val mutations = Mutex()

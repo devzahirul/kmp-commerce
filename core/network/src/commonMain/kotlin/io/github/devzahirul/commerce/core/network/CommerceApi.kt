@@ -21,36 +21,56 @@ import io.ktor.http.encodeURLPathPart
 
 /** Thin, typed façade over the REST API. No business logic lives here. */
 class CommerceApi(private val client: HttpClient) {
-
-    suspend fun login(email: String, password: String): AppResult<AuthResponseDto> = apiCall {
-        client.post("auth/login") { setBody(LoginRequestDto(email, password)) }.body()
-    }
-
-    suspend fun register(name: String, email: String, password: String): AppResult<AuthResponseDto> = apiCall {
-        client.post("auth/register") { setBody(RegisterRequestDto(name, email, password)) }.body()
-    }
-
-    suspend fun products(page: Int, pageSize: Int, search: String?, categoryId: String?, sort: String?): AppResult<PageDto<ProductDto>> =
+    suspend fun login(
+        email: String,
+        password: String,
+    ): AppResult<AuthResponseDto> =
         apiCall {
-            client.get("products") {
-                parameter("page", page)
-                parameter("pageSize", pageSize)
-                parameter("q", search?.takeIf { it.isNotBlank() })
-                parameter("category", categoryId)
-                parameter("sort", sort)
-            }.body()
+            client.post("auth/login") { setBody(LoginRequestDto(email, password)) }.body()
+        }
+
+    suspend fun register(
+        name: String,
+        email: String,
+        password: String,
+    ): AppResult<AuthResponseDto> =
+        apiCall {
+            client.post("auth/register") { setBody(RegisterRequestDto(name, email, password)) }.body()
+        }
+
+    suspend fun products(
+        page: Int,
+        pageSize: Int,
+        search: String?,
+        categoryId: String?,
+        sort: String?,
+    ): AppResult<PageDto<ProductDto>> =
+        apiCall {
+            client
+                .get("products") {
+                    parameter("page", page)
+                    parameter("pageSize", pageSize)
+                    parameter("q", search?.takeIf { it.isNotBlank() })
+                    parameter("category", categoryId)
+                    parameter("sort", sort)
+                }.body()
         }
 
     suspend fun product(id: String): AppResult<ProductDto> = apiCall { client.get("products/${id.encodeURLPathPart()}").body() }
 
     suspend fun categories(): AppResult<List<CategoryDto>> = apiCall { client.get("categories").body() }
 
-    suspend fun createOrder(request: CreateOrderRequestDto, idempotencyKey: String): AppResult<OrderDto> = apiCall {
-        client.post("orders") {
-            header(IDEMPOTENCY_KEY_HEADER, idempotencyKey)
-            setBody(request)
-        }.body()
-    }
+    suspend fun createOrder(
+        request: CreateOrderRequestDto,
+        idempotencyKey: String,
+    ): AppResult<OrderDto> =
+        apiCall {
+            client
+                .post("orders") {
+                    header(IDEMPOTENCY_KEY_HEADER, idempotencyKey)
+                    setBody(request)
+                }.body()
+        }
 
     suspend fun orders(): AppResult<List<OrderDto>> = apiCall { client.get("orders").body() }
 

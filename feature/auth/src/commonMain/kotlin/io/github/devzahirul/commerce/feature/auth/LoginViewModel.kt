@@ -48,39 +48,90 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
     fun onAction(action: LoginAction) {
         when (action) {
-            is LoginAction.NameChanged -> _state.update { it.copy(name = action.value, fieldErrors = it.fieldErrors - CredentialsValidator.FIELD_NAME) }
-            is LoginAction.EmailChanged -> _state.update { it.copy(email = action.value, fieldErrors = it.fieldErrors - CredentialsValidator.FIELD_EMAIL) }
-            is LoginAction.PasswordChanged ->
+            is LoginAction.NameChanged -> {
+                _state.update {
+                    it.copy(
+                        name = action.value,
+                        fieldErrors =
+                            it.fieldErrors - CredentialsValidator.FIELD_NAME,
+                    )
+                }
+            }
+
+            is LoginAction.EmailChanged -> {
+                _state.update {
+                    it.copy(
+                        email = action.value,
+                        fieldErrors =
+                            it.fieldErrors - CredentialsValidator.FIELD_EMAIL,
+                    )
+                }
+            }
+
+            is LoginAction.PasswordChanged -> {
                 _state.update { it.copy(password = action.value, fieldErrors = it.fieldErrors - CredentialsValidator.FIELD_PASSWORD) }
-            LoginAction.ToggleMode -> _state.update { it.copy(isRegister = !it.isRegister, fieldErrors = emptyMap(), errorMessage = null) }
-            LoginAction.UseDemoAccount -> _state.update { it.copy(isRegister = false, email = DEMO_EMAIL, password = DEMO_PASSWORD, fieldErrors = emptyMap(), errorMessage = null) }
-            LoginAction.Submit -> submit()
+            }
+
+            LoginAction.ToggleMode -> {
+                _state.update { it.copy(isRegister = !it.isRegister, fieldErrors = emptyMap(), errorMessage = null) }
+            }
+
+            LoginAction.UseDemoAccount -> {
+                _state.update {
+                    it.copy(
+                        isRegister = false,
+                        email = DEMO_EMAIL,
+                        password = DEMO_PASSWORD,
+                        fieldErrors = emptyMap(),
+                        errorMessage = null,
+                    )
+                }
+            }
+
+            LoginAction.Submit -> {
+                submit()
+            }
         }
     }
 
     private fun submit() {
         val s = _state.value
         if (s.isSubmitting) return
-        val errors = if (s.isRegister) {
-            CredentialsValidator.validateRegistration(s.name, s.email, s.password)
-        } else {
-            CredentialsValidator.validateLogin(s.email, s.password)
-        }
+        val errors =
+            if (s.isRegister) {
+                CredentialsValidator.validateRegistration(s.name, s.email, s.password)
+            } else {
+                CredentialsValidator.validateLogin(s.email, s.password)
+            }
         if (errors.isNotEmpty()) {
             _state.update { it.copy(fieldErrors = errors) }
             return
         }
         _state.update { it.copy(isSubmitting = true, errorMessage = null) }
         viewModelScope.launch {
-            val result = if (s.isRegister) authRepository.register(s.name, s.email, s.password) else authRepository.login(s.email, s.password)
+            val result =
+                if (s.isRegister) {
+                    authRepository.register(
+                        s.name,
+                        s.email,
+                        s.password,
+                    )
+                } else {
+                    authRepository.login(s.email, s.password)
+                }
             _state.update {
                 when (result) {
-                    is AppResult.Success -> it.copy(isSubmitting = false, isSignedIn = true)
-                    is AppResult.Failure -> it.copy(
-                        isSubmitting = false,
-                        errorMessage = result.error.toLoginMessage(),
-                        fieldErrors = (result.error as? AppError.Validation)?.fieldErrors.orEmpty(),
-                    )
+                    is AppResult.Success -> {
+                        it.copy(isSubmitting = false, isSignedIn = true)
+                    }
+
+                    is AppResult.Failure -> {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = result.error.toLoginMessage(),
+                            fieldErrors = (result.error as? AppError.Validation)?.fieldErrors.orEmpty(),
+                        )
+                    }
                 }
             }
         }

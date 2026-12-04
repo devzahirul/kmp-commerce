@@ -41,6 +41,8 @@ data class CatalogUiState(
     internal val page: Int = 0,
 ) {
     val isEmpty: Boolean get() = !isLoading && error == null && products.isEmpty()
+
+    internal val isBusy: Boolean get() = isLoading || isRefreshing || isLoadingMore
 }
 
 sealed interface CatalogAction {
@@ -91,16 +93,25 @@ class CatalogViewModel(private val repository: ProductRepository) : ViewModel() 
                 _state.update { it.copy(query = action.query) }
                 searchInput.value = action.query.trim()
             }
+
             is CatalogAction.CategorySelected -> {
                 _state.update { it.copy(selectedCategory = action.categoryId) }
                 reload()
             }
+
             is CatalogAction.SortSelected -> {
                 _state.update { it.copy(sort = action.sort) }
                 reload()
             }
-            CatalogAction.LoadMore -> loadMore()
-            CatalogAction.Refresh -> reload(refreshing = true)
+
+            CatalogAction.LoadMore -> {
+                loadMore()
+            }
+
+            CatalogAction.Refresh -> {
+                reload(refreshing = true)
+            }
+
             CatalogAction.Retry -> {
                 if (_state.value.categories.isEmpty()) loadCategories()
                 if (_state.value.products.isEmpty()) reload() else loadMore()
@@ -124,38 +135,56 @@ class CatalogViewModel(private val repository: ProductRepository) : ViewModel() 
             )
         }
         val query = currentQuery()
-        loadJob = viewModelScope.launch {
-            when (val result = repository.getProducts(query, page = 0)) {
-                is AppResult.Success -> _state.update {
-                    it.copy(isLoading = false, isRefreshing = false, products = result.value.items, page = 0, endReached = !result.value.hasNext)
-                }
-                is AppResult.Failure -> _state.update {
-                    // Keep showing existing content on a failed refresh; only blank screens get the full error.
-                    it.copy(isLoading = false, isRefreshing = false, error = result.error.takeIf { _ -> it.products.isEmpty() })
+        loadJob =
+            viewModelScope.launch {
+                when (val result = repository.getProducts(query, page = 0)) {
+                    is AppResult.Success -> {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                isRefreshing = false,
+                                products = result.value.items,
+                                page = 0,
+                                endReached = !result.value.hasNext,
+                            )
+                        }
+                    }
+
+                    is AppResult.Failure -> {
+                        _state.update {
+                            // Keep showing existing content on a failed refresh; only blank screens get the full error.
+                            it.copy(isLoading = false, isRefreshing = false, error = result.error.takeIf { _ -> it.products.isEmpty() })
+                        }
+                    }
                 }
             }
-        }
     }
 
     private fun loadMore() {
         val s = _state.value
-        if (s.isLoading || s.isRefreshing || s.isLoadingMore || s.endReached || loadJob?.isActive == true) return
+        if (s.isBusy || s.endReached || loadJob?.isActive == true) return
         _state.update { it.copy(isLoadingMore = true, loadMoreFailed = false) }
         val query = currentQuery()
         val nextPage = s.page + 1
-        loadJob = viewModelScope.launch {
-            when (val result = repository.getProducts(query, nextPage)) {
-                is AppResult.Success -> _state.update {
-                    it.copy(
-                        isLoadingMore = false,
-                        products = (it.products + result.value.items).distinctBy { p -> p.id },
-                        page = nextPage,
-                        endReached = !result.value.hasNext,
-                    )
+        loadJob =
+            viewModelScope.launch {
+                when (val result = repository.getProducts(query, nextPage)) {
+                    is AppResult.Success -> {
+                        _state.update {
+                            it.copy(
+                                isLoadingMore = false,
+                                products = (it.products + result.value.items).distinctBy { p -> p.id },
+                                page = nextPage,
+                                endReached = !result.value.hasNext,
+                            )
+                        }
+                    }
+
+                    is AppResult.Failure -> {
+                        _state.update { it.copy(isLoadingMore = false, loadMoreFailed = true) }
+                    }
                 }
-                is AppResult.Failure -> _state.update { it.copy(isLoadingMore = false, loadMoreFailed = true) }
             }
-        }
     }
 
     private fun loadCategories() {

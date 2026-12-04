@@ -7,7 +7,8 @@ import io.ktor.client.engine.okhttp.OkHttp
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
-actual fun platformModule() = module {
-    single<SqlDriverFactory> { AndroidSqlDriverFactory(androidContext()) }
-    single<HttpClientEngine> { OkHttp.create() }
-}
+actual fun platformModule() =
+    module {
+        single<SqlDriverFactory> { AndroidSqlDriverFactory(androidContext()) }
+        single<HttpClientEngine> { OkHttp.create() }
+    }

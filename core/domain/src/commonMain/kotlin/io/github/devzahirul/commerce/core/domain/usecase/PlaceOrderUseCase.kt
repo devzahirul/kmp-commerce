@@ -33,7 +33,10 @@ class PlaceOrderUseCase(
     private val cartRepository: CartRepository,
     private val orderRepository: OrderRepository,
 ) {
-    suspend operator fun invoke(details: CheckoutDetails, idempotencyKey: String): AppResult<Order> {
+    suspend operator fun invoke(
+        details: CheckoutDetails,
+        idempotencyKey: String,
+    ): AppResult<Order> {
         if (authRepository.session.value == null) return AppResult.Failure(AppError.Unauthorized)
 
         val cart = cartRepository.current()
@@ -44,13 +47,14 @@ class PlaceOrderUseCase(
             return AppResult.Failure(AppError.Validation("Please fix the highlighted fields", addressErrors))
         }
 
-        val request = OrderRequest(
-            lines = cart.items.map { OrderRequestLine(it.productId, it.quantity) },
-            shippingAddress = details.address,
-            shippingMethod = details.shippingMethod,
-            paymentMethod = details.paymentMethod,
-            promoCode = details.promoCode?.trim()?.takeIf { it.isNotEmpty() },
-        )
+        val request =
+            OrderRequest(
+                lines = cart.items.map { OrderRequestLine(it.productId, it.quantity) },
+                shippingAddress = details.address,
+                shippingMethod = details.shippingMethod,
+                paymentMethod = details.paymentMethod,
+                promoCode = details.promoCode?.trim()?.takeIf { it.isNotEmpty() },
+            )
         return orderRepository.placeOrder(request, idempotencyKey).onSuccess { cartRepository.clear() }
     }
 }

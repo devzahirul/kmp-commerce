@@ -5,8 +5,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CartTest {
-    private fun item(id: String, price: Long, qty: Int) =
-        CartItem(ProductId(id), "t$id", "", Money(price, Currency.USD), quantity = qty, stock = 10)
+    private fun item(
+        id: String,
+        price: Long,
+        qty: Int,
+    ) = CartItem(ProductId(id), "t$id", "", Money(price, Currency.USD), quantity = qty, stock = 10)
 
     @Test
     fun `subtotal sums line totals`() {

@@ -15,11 +15,16 @@ class AuthRepositoryImpl(
 ) : AuthRepository {
     override val session: StateFlow<Session?> = sessionStore.session
 
-    override suspend fun login(email: String, password: String): AppResult<Session> =
-        api.login(email.trim(), password).map { it.toDomain() }.onSuccess(sessionStore::save)
+    override suspend fun login(
+        email: String,
+        password: String,
+    ): AppResult<Session> = api.login(email.trim(), password).map { it.toDomain() }.onSuccess(sessionStore::save)
 
-    override suspend fun register(name: String, email: String, password: String): AppResult<Session> =
-        api.register(name.trim(), email.trim(), password).map { it.toDomain() }.onSuccess(sessionStore::save)
+    override suspend fun register(
+        name: String,
+        email: String,
+        password: String,
+    ): AppResult<Session> = api.register(name.trim(), email.trim(), password).map { it.toDomain() }.onSuccess(sessionStore::save)
 
     override suspend fun logout() = sessionStore.clear()
 }

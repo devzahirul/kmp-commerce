@@ -22,25 +22,32 @@ class CheckoutScreenTest {
     private val state = CheckoutUiState(cart = cart, breakdown = PriceCalculator().calculate(cart.subtotal))
 
     @Test
-    fun placeOrderButtonShowsTotal() = runComposeUiTest {
-        setContent { CommerceTheme { CheckoutScreen(state, onAction = {}) } }
-        onNodeWithText("Place order · $26.59").performScrollTo().assertExists()
-    }
+    fun placeOrderButtonShowsTotal() =
+        runComposeUiTest {
+            setContent { CommerceTheme { CheckoutScreen(state, onAction = {}) } }
+            onNodeWithText("Place order · $26.59").performScrollTo().assertExists()
+        }
 
     @Test
-    fun fieldErrorsAndServerErrorAreVisible() = runComposeUiTest {
-        val withErrors = state.copy(fieldErrors = mapOf(AddressValidator.FIELD_CITY to "City is required"), errorMessage = "Only 1 left")
-        setContent { CommerceTheme { CheckoutScreen(withErrors, onAction = {}) } }
-        onNodeWithText("City is required").assertExists()
-        onNodeWithTag("checkout-error").performScrollTo().assertExists()
-    }
+    fun fieldErrorsAndServerErrorAreVisible() =
+        runComposeUiTest {
+            val withErrors =
+                state.copy(
+                    fieldErrors = mapOf(AddressValidator.FIELD_CITY to "City is required"),
+                    errorMessage = "Only 1 left",
+                )
+            setContent { CommerceTheme { CheckoutScreen(withErrors, onAction = {}) } }
+            onNodeWithText("City is required").assertExists()
+            onNodeWithTag("checkout-error").performScrollTo().assertExists()
+        }
 
     @Test
-    fun selectingExpressSendsAction() = runComposeUiTest {
-        val actions = mutableListOf<CheckoutAction>()
-        setContent { CommerceTheme { CheckoutScreen(state, actions::add) } }
-        onNodeWithText("Standard (3–5 days)").assertIsSelected()
-        onNodeWithText("Express (1–2 days)").performScrollTo().performClick()
-        assertTrue(CheckoutAction.ShippingSelected(ShippingMethod.EXPRESS) in actions)
-    }
+    fun selectingExpressSendsAction() =
+        runComposeUiTest {
+            val actions = mutableListOf<CheckoutAction>()
+            setContent { CommerceTheme { CheckoutScreen(state, actions::add) } }
+            onNodeWithText("Standard (3–5 days)").assertIsSelected()
+            onNodeWithText("Express (1–2 days)").performScrollTo().performClick()
+            assertTrue(CheckoutAction.ShippingSelected(ShippingMethod.EXPRESS) in actions)
+        }
 }

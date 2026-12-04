@@ -14,12 +14,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MappersTest {
-    private val order = OrderDto(
-        id = "o1", createdAt = "2026-12-01T10:15:30Z", status = "SHIPPED", currency = "EUR",
-        lines = listOf(OrderLineDto("p1", "Mug", 1_000, 2)),
-        subtotalMinor = 2_000, discountMinor = 200, shippingMinor = 0, taxMinor = 144, totalMinor = 1_944,
-        shippingAddress = AddressDto("A", "L", "", "C", "123", "DE"), shippingMethod = "EXPRESS", paymentMethod = "PAYPAL",
-    )
+    private val order =
+        OrderDto(
+            id = "o1",
+            createdAt = "2026-12-01T10:15:30Z",
+            status = "SHIPPED",
+            currency = "EUR",
+            lines = listOf(OrderLineDto("p1", "Mug", 1_000, 2)),
+            subtotalMinor = 2_000,
+            discountMinor = 200,
+            shippingMinor = 0,
+            taxMinor = 144,
+            totalMinor = 1_944,
+            shippingAddress = AddressDto("A", "L", "", "C", "123", "DE"),
+            shippingMethod = "EXPRESS",
+            paymentMethod = "PAYPAL",
+        )
 
     @Test
     fun `order maps money in its currency and totals`() {

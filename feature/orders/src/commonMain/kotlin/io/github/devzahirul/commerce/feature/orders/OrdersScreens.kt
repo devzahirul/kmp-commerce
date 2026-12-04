@@ -43,14 +43,23 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun AccountRoute(onOrderClick: (String) -> Unit, onSignedOut: () -> Unit, viewModel: AccountViewModel = koinViewModel()) {
+fun AccountRoute(
+    onOrderClick: (String) -> Unit,
+    onSignedOut: () -> Unit,
+    viewModel: AccountViewModel = koinViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.isSignedOut) { if (state.isSignedOut) onSignedOut() }
     AccountScreen(state, viewModel::onAction, onOrderClick)
 }
 
 @Composable
-fun AccountScreen(state: AccountUiState, onAction: (AccountAction) -> Unit, onOrderClick: (String) -> Unit, modifier: Modifier = Modifier) {
+fun AccountScreen(
+    state: AccountUiState,
+    onAction: (AccountAction) -> Unit,
+    onOrderClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column {
@@ -70,7 +79,10 @@ fun AccountScreen(state: AccountUiState, onAction: (AccountAction) -> Unit, onOr
 }
 
 @Composable
-private fun OrderRow(order: Order, onClick: () -> Unit) {
+private fun OrderRow(
+    order: Order,
+    onClick: () -> Unit,
+) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -90,45 +102,72 @@ private fun OrderRow(order: Order, onClick: () -> Unit) {
 }
 
 @Composable
-fun OrderDetailRoute(orderId: String, isConfirmation: Boolean, onContinueShopping: () -> Unit) {
+fun OrderDetailRoute(
+    orderId: String,
+    isConfirmation: Boolean,
+    onContinueShopping: () -> Unit,
+) {
     val viewModel: OrderDetailViewModel = koinViewModel(key = orderId) { parametersOf(orderId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     OrderDetailScreen(state, isConfirmation, viewModel::retry, onContinueShopping)
 }
 
 @Composable
-fun OrderDetailScreen(state: OrderDetailUiState, isConfirmation: Boolean, onRetry: () -> Unit, onContinueShopping: () -> Unit, modifier: Modifier = Modifier) {
+fun OrderDetailScreen(
+    state: OrderDetailUiState,
+    isConfirmation: Boolean,
+    onRetry: () -> Unit,
+    onContinueShopping: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val order = state.order
     when {
-        state.isLoading -> LoadingState(modifier)
-        order == null -> ErrorState((state.error ?: AppError.NotFound).userMessage, onRetry, modifier)
-        else -> Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            if (isConfirmation) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(CommerceIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-                    Text("Thank you! Your order is placed.", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp))
+        state.isLoading -> {
+            LoadingState(modifier)
+        }
+
+        order == null -> {
+            ErrorState((state.error ?: AppError.NotFound).userMessage, onRetry, modifier)
+        }
+
+        else -> {
+            Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+                if (isConfirmation) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            CommerceIcons.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Text(
+                            "Thank you! Your order is placed.",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
                 }
+                Text("Order ${order.id.value}", style = MaterialTheme.typography.headlineSmall)
+                Text("${order.status.label} · ${order.createdAt.formatDate()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
-            }
-            Text("Order ${order.id.value}", style = MaterialTheme.typography.headlineSmall)
-            Text("${order.status.label} · ${order.createdAt.formatDate()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
-            order.lines.forEach { line ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text("${line.quantity} × ${line.title}", modifier = Modifier.weight(1f))
-                    Text(line.lineTotal.format())
+                order.lines.forEach { line ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text("${line.quantity} × ${line.title}", modifier = Modifier.weight(1f))
+                        Text(line.lineTotal.format())
+                    }
                 }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            PriceBreakdownTable(order.breakdown)
-            Spacer(Modifier.height(16.dp))
-            Text("Ship to", style = MaterialTheme.typography.titleSmall)
-            with(order.shippingAddress) {
-                Text(listOf(fullName, line1, line2, "$postalCode $city", country).filter { it.isNotBlank() }.joinToString("\n"))
-            }
-            if (isConfirmation) {
-                Spacer(Modifier.height(24.dp))
-                PrimaryButton("Continue shopping", onClick = onContinueShopping)
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                PriceBreakdownTable(order.breakdown)
+                Spacer(Modifier.height(16.dp))
+                Text("Ship to", style = MaterialTheme.typography.titleSmall)
+                with(order.shippingAddress) {
+                    Text(listOf(fullName, line1, line2, "$postalCode $city", country).filter { it.isNotBlank() }.joinToString("\n"))
+                }
+                if (isConfirmation) {
+                    Spacer(Modifier.height(24.dp))
+                    PrimaryButton("Continue shopping", onClick = onContinueShopping)
+                }
             }
         }
     }

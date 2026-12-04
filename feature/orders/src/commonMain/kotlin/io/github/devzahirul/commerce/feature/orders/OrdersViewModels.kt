@@ -41,10 +41,15 @@ class AccountViewModel(private val authRepository: AuthRepository, private val o
 
     fun onAction(action: AccountAction) {
         when (action) {
-            AccountAction.Retry -> load()
-            AccountAction.SignOut -> viewModelScope.launch {
-                authRepository.logout()
-                _state.update { it.copy(isSignedOut = true) }
+            AccountAction.Retry -> {
+                load()
+            }
+
+            AccountAction.SignOut -> {
+                viewModelScope.launch {
+                    authRepository.logout()
+                    _state.update { it.copy(isSignedOut = true) }
+                }
             }
         }
     }
@@ -53,8 +58,21 @@ class AccountViewModel(private val authRepository: AuthRepository, private val o
         _state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             when (val result = orderRepository.getOrders()) {
-                is AppResult.Success -> _state.update { it.copy(isLoading = false, orders = result.value.sortedByDescending { o -> o.createdAt }) }
-                is AppResult.Failure -> _state.update { it.copy(isLoading = false, error = result.error) }
+                is AppResult.Success -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            orders =
+                                result.value.sortedByDescending { o ->
+                                    o.createdAt
+                                },
+                        )
+                    }
+                }
+
+                is AppResult.Failure -> {
+                    _state.update { it.copy(isLoading = false, error = result.error) }
+                }
             }
         }
     }

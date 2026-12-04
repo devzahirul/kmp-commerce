@@ -22,67 +22,88 @@ class ProductDetailViewModelTest {
     private fun vm(id: String = "p1") = ProductDetailViewModel(ProductId(id), repo, AddToCartUseCase(cart))
 
     @Test
-    fun `loads product`() = runViewModelTest {
-        val vm = vm()
-        advanceUntilIdle()
-        assertEquals("p1", vm.state.value.product?.id?.value)
-        assertEquals(1, vm.state.value.quantity)
-    }
+    fun `loads product`() =
+        runViewModelTest {
+            val vm = vm()
+            advanceUntilIdle()
+            assertEquals(
+                "p1",
+                vm.state.value.product
+                    ?.id
+                    ?.value,
+            )
+            assertEquals(1, vm.state.value.quantity)
+        }
 
     @Test
-    fun `quantity is bounded by 1 and stock`() = runViewModelTest {
-        val vm = vm()
-        advanceUntilIdle()
-        vm.onAction(ProductDetailAction.Decrement)
-        assertEquals(1, vm.state.value.quantity)
-        repeat(10) { vm.onAction(ProductDetailAction.Increment) }
-        assertEquals(3, vm.state.value.quantity)
-        assertFalse(vm.state.value.canIncrement)
-    }
+    fun `quantity is bounded by 1 and stock`() =
+        runViewModelTest {
+            val vm = vm()
+            advanceUntilIdle()
+            vm.onAction(ProductDetailAction.Decrement)
+            assertEquals(1, vm.state.value.quantity)
+            repeat(10) { vm.onAction(ProductDetailAction.Increment) }
+            assertEquals(3, vm.state.value.quantity)
+            assertFalse(vm.state.value.canIncrement)
+        }
 
     @Test
-    fun `add to cart adds selected quantity and confirms`() = runViewModelTest {
-        val vm = vm()
-        advanceUntilIdle()
-        vm.onAction(ProductDetailAction.Increment)
-        vm.onAction(ProductDetailAction.AddToCart)
-        advanceUntilIdle()
+    fun `add to cart adds selected quantity and confirms`() =
+        runViewModelTest {
+            val vm = vm()
+            advanceUntilIdle()
+            vm.onAction(ProductDetailAction.Increment)
+            vm.onAction(ProductDetailAction.AddToCart)
+            advanceUntilIdle()
 
-        assertEquals(2, cart.current().items.single().quantity)
-        assertEquals("Added 2 to cart", vm.state.value.message)
-        vm.onAction(ProductDetailAction.MessageShown)
-        assertNull(vm.state.value.message)
-    }
-
-    @Test
-    fun `exceeding stock across adds shows the domain error`() = runViewModelTest {
-        val vm = vm()
-        advanceUntilIdle()
-        repeat(2) { vm.onAction(ProductDetailAction.Increment) }
-        vm.onAction(ProductDetailAction.AddToCart)
-        advanceUntilIdle()
-        vm.onAction(ProductDetailAction.AddToCart)
-        advanceUntilIdle()
-        assertTrue(vm.state.value.message!!.startsWith("Only 3"))
-    }
+            assertEquals(
+                2,
+                cart
+                    .current()
+                    .items
+                    .single()
+                    .quantity,
+            )
+            assertEquals("Added 2 to cart", vm.state.value.message)
+            vm.onAction(ProductDetailAction.MessageShown)
+            assertNull(vm.state.value.message)
+        }
 
     @Test
-    fun `out of stock disables add`() = runViewModelTest {
-        val vm = vm("sold-out")
-        advanceUntilIdle()
-        assertFalse(vm.state.value.canAddToCart)
-    }
+    fun `exceeding stock across adds shows the domain error`() =
+        runViewModelTest {
+            val vm = vm()
+            advanceUntilIdle()
+            repeat(2) { vm.onAction(ProductDetailAction.Increment) }
+            vm.onAction(ProductDetailAction.AddToCart)
+            advanceUntilIdle()
+            vm.onAction(ProductDetailAction.AddToCart)
+            advanceUntilIdle()
+            assertTrue(
+                vm.state.value.message!!
+                    .startsWith("Only 3"),
+            )
+        }
 
     @Test
-    fun `not found and retry`() = runViewModelTest {
-        repo.failure = AppError.Network
-        val vm = vm()
-        advanceUntilIdle()
-        assertNotNull(vm.state.value.error)
-        repo.failure = null
-        vm.onAction(ProductDetailAction.Retry)
-        advanceUntilIdle()
-        assertNull(vm.state.value.error)
-        assertNotNull(vm.state.value.product)
-    }
+    fun `out of stock disables add`() =
+        runViewModelTest {
+            val vm = vm("sold-out")
+            advanceUntilIdle()
+            assertFalse(vm.state.value.canAddToCart)
+        }
+
+    @Test
+    fun `not found and retry`() =
+        runViewModelTest {
+            repo.failure = AppError.Network
+            val vm = vm()
+            advanceUntilIdle()
+            assertNotNull(vm.state.value.error)
+            repo.failure = null
+            vm.onAction(ProductDetailAction.Retry)
+            advanceUntilIdle()
+            assertNull(vm.state.value.error)
+            assertNotNull(vm.state.value.product)
+        }
 }

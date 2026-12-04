@@ -44,9 +44,10 @@ class DependencyGraphTest {
 
     @Test
     fun everyRepositoryAndViewModelResolves() {
-        val testPlatform = module {
-            single<SqlDriverFactory> { JvmSqlDriverFactory(inMemory = true) }
-        }
+        val testPlatform =
+            module {
+                single<SqlDriverFactory> { JvmSqlDriverFactory(inMemory = true) }
+            }
         val koin = startKoin { modules(appModules(AppConfig(mockLatency = Duration.ZERO), platform = testPlatform)) }.koin
 
         koin.get<ProductRepository>()

@@ -35,23 +35,34 @@ class ProductRepositoryImpl(
 ) : ProductRepository {
     private val queries get() = database.cachedProductEntityQueries
 
-    override suspend fun getProducts(query: ProductQuery, page: Int): AppResult<Page<Product>> {
+    override suspend fun getProducts(
+        query: ProductQuery,
+        page: Int,
+    ): AppResult<Page<Product>> {
         val isDefaultFirstPage = page == 0 && query == ProductQuery()
-        val result = api.products(
-            page = page,
-            pageSize = pageSize,
-            search = query.search,
-            categoryId = query.categoryId?.value,
-            sort = query.sort.name,
-        ).map { dto -> Page(dto.items.map { it.toDomain() }, dto.page, hasNext = (dto.page + 1) * dto.pageSize < dto.total) }
+        val result =
+            api
+                .products(
+                    page = page,
+                    pageSize = pageSize,
+                    search = query.search,
+                    categoryId = query.categoryId?.value,
+                    sort = query.sort.name,
+                ).map { dto -> Page(dto.items.map { it.toDomain() }, dto.page, hasNext = (dto.page + 1) * dto.pageSize < dto.total) }
 
         return when {
-            result is AppResult.Success && isDefaultFirstPage -> result.also { cache(it.value.items) }
+            result is AppResult.Success && isDefaultFirstPage -> {
+                result.also { cache(it.value.items) }
+            }
+
             result is AppResult.Failure && result.error == AppError.Network && isDefaultFirstPage -> {
                 val cached = withContext(dispatchers.io) { queries.selectAll().executeAsList() }
                 if (cached.isEmpty()) result else AppResult.Success(Page(cached.map { it.toDomain() }, page = 0, hasNext = false))
             }
-            else -> result
+
+            else -> {
+                result
+            }
         }
     }
 
@@ -66,43 +77,46 @@ class ProductRepositoryImpl(
 
     override suspend fun getCategories(): AppResult<List<Category>> = api.categories().map { list -> list.map { it.toDomain() } }
 
-    private suspend fun cache(products: List<Product>) = withContext(dispatchers.io) {
-        runCatching {
-            queries.transaction {
-                queries.deleteAll()
-                products.forEachIndexed { index, p -> queries.insert(p.toEntity(index.toLong())) }
-            }
-        }.onFailure { Logger.withTag("ProductRepository").w(it) { "Failed to cache products" } }
-    }
+    private suspend fun cache(products: List<Product>) =
+        withContext(dispatchers.io) {
+            runCatching {
+                queries.transaction {
+                    queries.deleteAll()
+                    products.forEachIndexed { index, p -> queries.insert(p.toEntity(index.toLong())) }
+                }
+            }.onFailure { Logger.withTag("ProductRepository").w(it) { "Failed to cache products" } }
+        }
 
     companion object {
         const val DEFAULT_PAGE_SIZE = 20
     }
 }
 
-private fun Product.toEntity(position: Long) = CachedProductEntity(
-    id = id.value,
-    title = title,
-    description = description,
-    priceMinor = price.amountMinor,
-    currency = price.currency.name,
-    imageUrl = imageUrl,
-    categoryId = category.id.value,
-    categoryName = category.name,
-    rating = rating,
-    ratingCount = ratingCount.toLong(),
-    stock = stock.toLong(),
-    position = position,
-)
+private fun Product.toEntity(position: Long) =
+    CachedProductEntity(
+        id = id.value,
+        title = title,
+        description = description,
+        priceMinor = price.amountMinor,
+        currency = price.currency.name,
+        imageUrl = imageUrl,
+        categoryId = category.id.value,
+        categoryName = category.name,
+        rating = rating,
+        ratingCount = ratingCount.toLong(),
+        stock = stock.toLong(),
+        position = position,
+    )
 
-private fun CachedProductEntity.toDomain() = Product(
-    id = ProductId(id),
-    title = title,
-    description = description,
-    price = Money(priceMinor, currencyOf(currency)),
-    imageUrl = imageUrl,
-    category = Category(CategoryId(categoryId), categoryName),
-    rating = rating,
-    ratingCount = ratingCount.toInt(),
-    stock = stock.toInt(),
-)
+private fun CachedProductEntity.toDomain() =
+    Product(
+        id = ProductId(id),
+        title = title,
+        description = description,
+        price = Money(priceMinor, currencyOf(currency)),
+        imageUrl = imageUrl,
+        category = Category(CategoryId(categoryId), categoryName),
+        rating = rating,
+        ratingCount = ratingCount.toInt(),
+        stock = stock.toInt(),
+    )

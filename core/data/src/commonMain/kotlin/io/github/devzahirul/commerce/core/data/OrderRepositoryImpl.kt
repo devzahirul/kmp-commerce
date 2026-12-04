@@ -19,9 +19,10 @@ class OrderRepositoryImpl(
     private val api: CommerceApi,
     private val sessionStore: SessionStore,
 ) : OrderRepository {
-
-    override suspend fun placeOrder(request: OrderRequest, idempotencyKey: String): AppResult<Order> =
-        api.createOrder(request.toDto(), idempotencyKey).map { it.toDomain() }.invalidateSessionOn401()
+    override suspend fun placeOrder(
+        request: OrderRequest,
+        idempotencyKey: String,
+    ): AppResult<Order> = api.createOrder(request.toDto(), idempotencyKey).map { it.toDomain() }.invalidateSessionOn401()
 
     override suspend fun getOrders(): AppResult<List<Order>> =
         api.orders().map { list -> list.map { it.toDomain() } }.invalidateSessionOn401()
@@ -31,13 +32,21 @@ class OrderRepositoryImpl(
     override suspend fun validatePromo(code: String): AppResult<Promotion> = api.promotion(code).map { it.toDomain() }
 
     /** An expired/revoked token must sign the user out everywhere, so the UI can route to login. */
-    private fun <T> AppResult<T>.invalidateSessionOn401(): AppResult<T> = onFailure { if (it == AppError.Unauthorized) sessionStore.clear() }
+    private fun <T> AppResult<T>.invalidateSessionOn401(): AppResult<T> =
+        onFailure {
+            if (it ==
+                AppError.Unauthorized
+            ) {
+                sessionStore.clear()
+            }
+        }
 }
 
-private fun OrderRequest.toDto() = CreateOrderRequestDto(
-    lines = lines.map { OrderLineRequestDto(it.productId.value, it.quantity) },
-    shippingAddress = shippingAddress.toDto(),
-    shippingMethod = shippingMethod.name,
-    paymentMethod = paymentMethod.name,
-    promoCode = promoCode,
-)
+private fun OrderRequest.toDto() =
+    CreateOrderRequestDto(
+        lines = lines.map { OrderLineRequestDto(it.productId.value, it.quantity) },
+        shippingAddress = shippingAddress.toDto(),
+        shippingMethod = shippingMethod.name,
+        paymentMethod = paymentMethod.name,
+        promoCode = promoCode,
+    )

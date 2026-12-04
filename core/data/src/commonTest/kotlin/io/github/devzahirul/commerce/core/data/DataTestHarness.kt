@@ -15,10 +15,14 @@ import kotlin.time.Duration
 class DataTestHarness(dispatcher: CoroutineDispatcher) {
     val backend = MockBackend(MockBackendConfig(latency = Duration.ZERO, random = Random(7)))
     val sessionStore = InMemorySessionStore()
-    val api = CommerceApi(createHttpClient(backend.engine, NetworkConfig(MockBackend.BASE_URL, maxRetries = 0)) { sessionStore.session.value?.token })
+    val api =
+        CommerceApi(
+            createHttpClient(backend.engine, NetworkConfig(MockBackend.BASE_URL, maxRetries = 0)) { sessionStore.session.value?.token },
+        )
     val database = CommerceDatabase(inMemorySqlDriver())
-    val dispatchers = object : DispatcherProvider {
-        override val io = dispatcher
-        override val default = dispatcher
-    }
+    val dispatchers =
+        object : DispatcherProvider {
+            override val io = dispatcher
+            override val default = dispatcher
+        }
 }

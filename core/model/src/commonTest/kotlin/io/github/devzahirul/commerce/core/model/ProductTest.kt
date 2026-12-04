@@ -6,17 +6,18 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ProductTest {
-    private fun product(stock: Int) = Product(
-        id = ProductId("p1"),
-        title = "Mug",
-        description = "",
-        price = Money(1000, Currency.USD),
-        imageUrl = "",
-        category = Category(CategoryId("c1"), "Home"),
-        rating = 4.5,
-        ratingCount = 10,
-        stock = stock,
-    )
+    private fun product(stock: Int) =
+        Product(
+            id = ProductId("p1"),
+            title = "Mug",
+            description = "",
+            price = Money(1000, Currency.USD),
+            imageUrl = "",
+            category = Category(CategoryId("c1"), "Home"),
+            rating = 4.5,
+            ratingCount = 10,
+            stock = stock,
+        )
 
     @Test
     fun `in stock when stock is positive`() {

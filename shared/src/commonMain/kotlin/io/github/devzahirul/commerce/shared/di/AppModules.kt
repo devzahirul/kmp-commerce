@@ -54,56 +54,64 @@ data class AppConfig(
 /** Supplied per platform: HTTP engine and SQLite driver factory. */
 expect fun platformModule(): Module
 
-fun appModules(config: AppConfig, platform: Module = platformModule()): List<Module> = listOf(
-    platform,
-    coreModule(config),
-    dataModule,
-    domainModule,
-    shellModule,
-    authFeatureModule,
-    catalogFeatureModule,
-    cartFeatureModule,
-    checkoutFeatureModule,
-    ordersFeatureModule,
-)
+fun appModules(
+    config: AppConfig,
+    platform: Module = platformModule(),
+): List<Module> =
+    listOf(
+        platform,
+        coreModule(config),
+        dataModule,
+        domainModule,
+        shellModule,
+        authFeatureModule,
+        catalogFeatureModule,
+        cartFeatureModule,
+        checkoutFeatureModule,
+        ordersFeatureModule,
+    )
 
-internal fun coreModule(config: AppConfig) = module {
-    single<DispatcherProvider> { DefaultDispatcherProvider }
-    single<IdGenerator> { IdGenerator.Random }
-    single<Clock> { Clock.System }
-    single<SessionStore> { InMemorySessionStore() }
+internal fun coreModule(config: AppConfig) =
+    module {
+        single<DispatcherProvider> { DefaultDispatcherProvider }
+        single<IdGenerator> { IdGenerator.Random }
+        single<Clock> { Clock.System }
+        single<SessionStore> { InMemorySessionStore() }
 
-    if (config.useMockBackend) {
-        single { MockBackend(MockBackendConfig(latency = config.mockLatency, failureRate = config.mockFailureRate)) }
-        single<HttpClientEngine>(createdAtStart = false) { get<MockBackend>().engine }
+        if (config.useMockBackend) {
+            single { MockBackend(MockBackendConfig(latency = config.mockLatency, failureRate = config.mockFailureRate)) }
+            single<HttpClientEngine>(createdAtStart = false) { get<MockBackend>().engine }
+        }
+        single {
+            val sessionStore = get<SessionStore>()
+            createHttpClient(
+                engine = if (config.useMockBackend) get<MockBackend>().engine else get<HttpClientEngine>(),
+                config = NetworkConfig(baseUrl = config.baseUrl, enableLogging = config.enableNetworkLogging),
+                tokenProvider = TokenProvider { sessionStore.session.value?.token },
+            )
+        }
+        single { CommerceApi(get()) }
+        single { createDatabase(get()) }
     }
-    single {
-        val sessionStore = get<SessionStore>()
-        createHttpClient(
-            engine = if (config.useMockBackend) get<MockBackend>().engine else get<HttpClientEngine>(),
-            config = NetworkConfig(baseUrl = config.baseUrl, enableLogging = config.enableNetworkLogging),
-            tokenProvider = TokenProvider { sessionStore.session.value?.token },
-        )
+
+internal val dataModule =
+    module {
+        single<ProductRepository> { ProductRepositoryImpl(get(), get(), get()) }
+        single<CartRepository> { CartRepositoryImpl(get(), get(), get()) }
+        single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
+        single<OrderRepository> { OrderRepositoryImpl(get(), get()) }
     }
-    single { CommerceApi(get()) }
-    single { createDatabase(get()) }
-}
 
-internal val dataModule = module {
-    single<ProductRepository> { ProductRepositoryImpl(get(), get(), get()) }
-    single<CartRepository> { CartRepositoryImpl(get(), get(), get()) }
-    single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
-    single<OrderRepository> { OrderRepositoryImpl(get(), get()) }
-}
+internal val domainModule =
+    module {
+        single { PriceCalculator() }
+        factory { AddToCartUseCase(get()) }
+        factory { UpdateCartQuantityUseCase(get()) }
+        factory { ObserveCartSummaryUseCase(get(), get()) }
+        factory { PlaceOrderUseCase(get(), get(), get()) }
+    }
 
-internal val domainModule = module {
-    single { PriceCalculator() }
-    factory { AddToCartUseCase(get()) }
-    factory { UpdateCartQuantityUseCase(get()) }
-    factory { ObserveCartSummaryUseCase(get(), get()) }
-    factory { PlaceOrderUseCase(get(), get(), get()) }
-}
-
-internal val shellModule = module {
-    viewModel { ShellViewModel(get(), get()) }
-}
+internal val shellModule =
+    module {
+        viewModel { ShellViewModel(get(), get()) }
+    }

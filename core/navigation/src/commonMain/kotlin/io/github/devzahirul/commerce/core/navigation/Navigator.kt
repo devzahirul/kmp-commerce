@@ -82,10 +82,11 @@ class Navigator(
         fun decode(saved: String): List<Route> = json.decodeFromString(serializer, saved)
 
         /** Saves the stack as JSON so it survives configuration change and process death. */
-        fun saver(isSignedIn: () -> Boolean): Saver<Navigator, String> = Saver(
-            save = { encode(it.backStack.toList()) },
-            restore = { Navigator(runCatching { decode(it) }.getOrDefault(listOf(Route.Catalog)), isSignedIn) },
-        )
+        fun saver(isSignedIn: () -> Boolean): Saver<Navigator, String> =
+            Saver(
+                save = { encode(it.backStack.toList()) },
+                restore = { Navigator(runCatching { decode(it) }.getOrDefault(listOf(Route.Catalog)), isSignedIn) },
+            )
     }
 }
 

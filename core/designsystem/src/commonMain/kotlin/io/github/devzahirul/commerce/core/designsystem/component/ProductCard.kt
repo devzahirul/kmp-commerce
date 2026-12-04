@@ -15,7 +15,11 @@ import androidx.compose.ui.unit.dp
 import io.github.devzahirul.commerce.core.model.Product
 
 @Composable
-fun ProductCard(product: Product, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ProductCard(
+    product: Product,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(onClick = onClick, modifier = modifier.testTag("product-${product.id.value}")) {
         Column {
             ProductImage(product.imageUrl, contentDescription = null, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
@@ -33,7 +37,11 @@ fun ProductCard(product: Product, onClick: () -> Unit, modifier: Modifier = Modi
 }
 
 @Composable
-fun StockLabel(text: String, isWarning: Boolean, modifier: Modifier = Modifier) {
+fun StockLabel(
+    text: String,
+    isWarning: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,

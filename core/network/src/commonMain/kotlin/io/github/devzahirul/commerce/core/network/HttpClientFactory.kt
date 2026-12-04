@@ -13,6 +13,7 @@ import io.ktor.client.plugins.logging.Logging
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.io.IOException
@@ -31,12 +32,13 @@ fun interface TokenProvider {
     fun token(): String?
 }
 
-val NetworkJson: Json = Json {
-    // Forward compatibility: new server fields must not crash shipped app versions.
-    ignoreUnknownKeys = true
-    explicitNulls = false
-    encodeDefaults = true
-}
+val NetworkJson: Json =
+    Json {
+        // Forward compatibility: new server fields must not crash shipped app versions.
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+    }
 
 private const val CONNECT_TIMEOUT_MS = 10_000L
 
@@ -44,7 +46,11 @@ private const val CONNECT_TIMEOUT_MS = 10_000L
  * One configured [HttpClient] for the whole app. The [engine] is injected so the same pipeline
  * runs against OkHttp (Android), Darwin (iOS), Java (desktop) or the in-process mock backend.
  */
-fun createHttpClient(engine: HttpClientEngine, config: NetworkConfig, tokenProvider: TokenProvider): HttpClient =
+fun createHttpClient(
+    engine: HttpClientEngine,
+    config: NetworkConfig,
+    tokenProvider: TokenProvider,
+): HttpClient =
     HttpClient(engine) {
         // Non-2xx responses throw ResponseException, which apiCall() maps to AppError.
         expectSuccess = true
@@ -57,7 +63,9 @@ fun createHttpClient(engine: HttpClientEngine, config: NetworkConfig, tokenProvi
         if (config.maxRetries > 0) {
             install(HttpRequestRetry) {
                 maxRetries = config.maxRetries
-                retryIf { request, response -> request.method == HttpMethod.Get && response.status.value >= 500 }
+                retryIf { request, response ->
+                    request.method == HttpMethod.Get && response.status.value >= HttpStatusCode.InternalServerError.value
+                }
                 retryOnExceptionIf { request, cause -> request.method == HttpMethod.Get && cause is IOException }
                 exponentialDelay()
             }
@@ -72,9 +80,10 @@ fun createHttpClient(engine: HttpClientEngine, config: NetworkConfig, tokenProvi
         if (config.enableLogging) {
             install(Logging) {
                 level = LogLevel.INFO
-                logger = object : io.ktor.client.plugins.logging.Logger {
-                    override fun log(message: String) = Logger.withTag("HTTP").d { message }
-                }
+                logger =
+                    object : io.ktor.client.plugins.logging.Logger {
+                        override fun log(message: String) = Logger.withTag("HTTP").d { message }
+                    }
                 // Never write credentials to logs (they end up in crash reports and logcat).
                 sanitizeHeader { it == HttpHeaders.Authorization }
             }

@@ -25,15 +25,18 @@ class CartRepositoryImpl(
 ) : CartRepository {
     private val queries get() = database.cartItemEntityQueries
 
-    override val cart: Flow<Cart> = queries.selectAll()
-        .asFlow()
-        .mapToList(dispatchers.io)
-        .map { rows -> Cart(rows.map { it.toDomain() }) }
-        .distinctUntilChanged()
+    override val cart: Flow<Cart> =
+        queries
+            .selectAll()
+            .asFlow()
+            .mapToList(dispatchers.io)
+            .map { rows -> Cart(rows.map { it.toDomain() }) }
+            .distinctUntilChanged()
 
-    override suspend fun current(): Cart = withContext(dispatchers.io) {
-        Cart(queries.selectAll().executeAsList().map { it.toDomain() })
-    }
+    override suspend fun current(): Cart =
+        withContext(dispatchers.io) {
+            Cart(queries.selectAll().executeAsList().map { it.toDomain() })
+        }
 
     override suspend fun upsert(item: CartItem) {
         withContext(dispatchers.io) {
@@ -59,11 +62,12 @@ class CartRepositoryImpl(
     }
 }
 
-private fun CartItemEntity.toDomain() = CartItem(
-    productId = ProductId(productId),
-    title = title,
-    imageUrl = imageUrl,
-    unitPrice = Money(unitPriceMinor, currencyOf(currency)),
-    quantity = quantity.toInt(),
-    stock = stock.toInt(),
-)
+private fun CartItemEntity.toDomain() =
+    CartItem(
+        productId = ProductId(productId),
+        title = title,
+        imageUrl = imageUrl,
+        unitPrice = Money(unitPriceMinor, currencyOf(currency)),
+        quantity = quantity.toInt(),
+        stock = stock.toInt(),
+    )

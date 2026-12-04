@@ -21,147 +21,164 @@ class CatalogViewModelTest {
     private val repo = FakeProductRepository(products, listOf(TestData.electronics, TestData.home), pageSize = 20)
 
     @Test
-    fun `initial load shows loading then first page and categories`() = runViewModelTest {
-        repo.gate = CompletableDeferred()
-        val vm = CatalogViewModel(repo)
-        runCurrent()
-        assertTrue(vm.state.value.isLoading)
+    fun `initial load shows loading then first page and categories`() =
+        runViewModelTest {
+            repo.gate = CompletableDeferred()
+            val vm = CatalogViewModel(repo)
+            runCurrent()
+            assertTrue(vm.state.value.isLoading)
 
-        repo.gate!!.complete(Unit)
-        advanceUntilIdle()
-        with(vm.state.value) {
-            assertFalse(isLoading)
-            assertEquals(20, products.size)
-            assertEquals(2, categories.size)
-            assertFalse(endReached)
+            repo.gate!!.complete(Unit)
+            advanceUntilIdle()
+            with(vm.state.value) {
+                assertFalse(isLoading)
+                assertEquals(20, products.size)
+                assertEquals(2, categories.size)
+                assertFalse(endReached)
+            }
         }
-    }
 
     @Test
-    fun `load more appends next page until the end`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        vm.onAction(CatalogAction.LoadMore)
-        advanceUntilIdle()
-        vm.onAction(CatalogAction.LoadMore)
-        advanceUntilIdle()
+    fun `load more appends next page until the end`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            vm.onAction(CatalogAction.LoadMore)
+            advanceUntilIdle()
+            vm.onAction(CatalogAction.LoadMore)
+            advanceUntilIdle()
 
-        assertEquals(45, vm.state.value.products.size)
-        assertTrue(vm.state.value.endReached)
+            assertEquals(45, vm.state.value.products.size)
+            assertTrue(vm.state.value.endReached)
 
-        vm.onAction(CatalogAction.LoadMore)
-        advanceUntilIdle()
-        assertEquals(3, repo.requestedQueries.count { it.first == ProductQuery() }, "no request after end reached")
-    }
-
-    @Test
-    fun `concurrent load more calls are coalesced`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        repeat(5) { vm.onAction(CatalogAction.LoadMore) }
-        advanceUntilIdle()
-        assertEquals(listOf(0, 1), repo.requestedQueries.map { it.second })
-    }
+            vm.onAction(CatalogAction.LoadMore)
+            advanceUntilIdle()
+            assertEquals(3, repo.requestedQueries.count { it.first == ProductQuery() }, "no request after end reached")
+        }
 
     @Test
-    fun `search is debounced and only the latest query is requested`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        repo.requestedQueries.clear()
-
-        vm.onAction(CatalogAction.QueryChanged("m"))
-        advanceTimeBy(100)
-        vm.onAction(CatalogAction.QueryChanged("mu"))
-        advanceTimeBy(100)
-        vm.onAction(CatalogAction.QueryChanged("mug"))
-        assertEquals("mug", vm.state.value.query, "text field updates immediately")
-        advanceUntilIdle()
-
-        assertEquals(listOf("mug"), repo.requestedQueries.map { it.first.search })
-        assertEquals(listOf("Ceramic Mug"), vm.state.value.products.map { it.title })
-    }
+    fun `concurrent load more calls are coalesced`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            repeat(5) { vm.onAction(CatalogAction.LoadMore) }
+            advanceUntilIdle()
+            assertEquals(listOf(0, 1), repo.requestedQueries.map { it.second })
+        }
 
     @Test
-    fun `a slow stale response never overwrites a newer one`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
+    fun `search is debounced and only the latest query is requested`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            repo.requestedQueries.clear()
 
-        repo.gate = CompletableDeferred() // first search hangs
-        vm.onAction(CatalogAction.CategorySelected(TestData.home.id))
-        runCurrent()
-        repo.gate = null
-        vm.onAction(CatalogAction.CategorySelected(null)) // user changes mind
-        advanceUntilIdle()
+            vm.onAction(CatalogAction.QueryChanged("m"))
+            advanceTimeBy(100)
+            vm.onAction(CatalogAction.QueryChanged("mu"))
+            advanceTimeBy(100)
+            vm.onAction(CatalogAction.QueryChanged("mug"))
+            assertEquals("mug", vm.state.value.query, "text field updates immediately")
+            advanceUntilIdle()
 
-        assertNull(vm.state.value.selectedCategory)
-        assertEquals(20, vm.state.value.products.size)
-    }
-
-    @Test
-    fun `category and sort reload from page zero`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        vm.onAction(CatalogAction.LoadMore)
-        advanceUntilIdle()
-
-        vm.onAction(CatalogAction.SortSelected(SortOrder.PRICE_LOW_TO_HIGH))
-        advanceUntilIdle()
-
-        val (query, page) = repo.requestedQueries.last()
-        assertEquals(SortOrder.PRICE_LOW_TO_HIGH, query.sort)
-        assertEquals(0, page)
-        assertEquals(20, vm.state.value.products.size)
-    }
+            assertEquals(listOf("mug"), repo.requestedQueries.map { it.first.search })
+            assertEquals(
+                listOf("Ceramic Mug"),
+                vm.state.value.products
+                    .map { it.title },
+            )
+        }
 
     @Test
-    fun `initial failure shows error and retry recovers`() = runViewModelTest {
-        repo.failure = AppError.Network
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        assertEquals(AppError.Network, vm.state.value.error)
-        assertTrue(vm.state.value.products.isEmpty())
+    fun `a slow stale response never overwrites a newer one`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
 
-        repo.failure = null
-        vm.onAction(CatalogAction.Retry)
-        advanceUntilIdle()
-        assertNull(vm.state.value.error)
-        assertEquals(20, vm.state.value.products.size)
-    }
+            repo.gate = CompletableDeferred() // first search hangs
+            vm.onAction(CatalogAction.CategorySelected(TestData.home.id))
+            runCurrent()
+            repo.gate = null
+            vm.onAction(CatalogAction.CategorySelected(null)) // user changes mind
+            advanceUntilIdle()
 
-    @Test
-    fun `load more failure keeps loaded items and flags inline error`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        repo.failure = AppError.Network
-        vm.onAction(CatalogAction.LoadMore)
-        advanceUntilIdle()
-
-        assertEquals(20, vm.state.value.products.size)
-        assertTrue(vm.state.value.loadMoreFailed)
-        assertNull(vm.state.value.error, "no full-screen error when content is visible")
-    }
+            assertNull(vm.state.value.selectedCategory)
+            assertEquals(20, vm.state.value.products.size)
+        }
 
     @Test
-    fun `refresh keeps content visible while reloading`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        repo.gate = CompletableDeferred()
-        vm.onAction(CatalogAction.Refresh)
-        runCurrent()
-        assertTrue(vm.state.value.isRefreshing)
-        assertEquals(20, vm.state.value.products.size)
-        repo.gate!!.complete(Unit)
-        advanceUntilIdle()
-        assertFalse(vm.state.value.isRefreshing)
-    }
+    fun `category and sort reload from page zero`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            vm.onAction(CatalogAction.LoadMore)
+            advanceUntilIdle()
+
+            vm.onAction(CatalogAction.SortSelected(SortOrder.PRICE_LOW_TO_HIGH))
+            advanceUntilIdle()
+
+            val (query, page) = repo.requestedQueries.last()
+            assertEquals(SortOrder.PRICE_LOW_TO_HIGH, query.sort)
+            assertEquals(0, page)
+            assertEquals(20, vm.state.value.products.size)
+        }
 
     @Test
-    fun `empty result is distinguishable from error`() = runViewModelTest {
-        val vm = CatalogViewModel(repo)
-        advanceUntilIdle()
-        vm.onAction(CatalogAction.QueryChanged("zzz-no-match"))
-        advanceUntilIdle()
-        assertTrue(vm.state.value.isEmpty)
-        assertNull(vm.state.value.error)
-    }
+    fun `initial failure shows error and retry recovers`() =
+        runViewModelTest {
+            repo.failure = AppError.Network
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            assertEquals(AppError.Network, vm.state.value.error)
+            assertTrue(
+                vm.state.value.products
+                    .isEmpty(),
+            )
+
+            repo.failure = null
+            vm.onAction(CatalogAction.Retry)
+            advanceUntilIdle()
+            assertNull(vm.state.value.error)
+            assertEquals(20, vm.state.value.products.size)
+        }
+
+    @Test
+    fun `load more failure keeps loaded items and flags inline error`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            repo.failure = AppError.Network
+            vm.onAction(CatalogAction.LoadMore)
+            advanceUntilIdle()
+
+            assertEquals(20, vm.state.value.products.size)
+            assertTrue(vm.state.value.loadMoreFailed)
+            assertNull(vm.state.value.error, "no full-screen error when content is visible")
+        }
+
+    @Test
+    fun `refresh keeps content visible while reloading`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            repo.gate = CompletableDeferred()
+            vm.onAction(CatalogAction.Refresh)
+            runCurrent()
+            assertTrue(vm.state.value.isRefreshing)
+            assertEquals(20, vm.state.value.products.size)
+            repo.gate!!.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(vm.state.value.isRefreshing)
+        }
+
+    @Test
+    fun `empty result is distinguishable from error`() =
+        runViewModelTest {
+            val vm = CatalogViewModel(repo)
+            advanceUntilIdle()
+            vm.onAction(CatalogAction.QueryChanged("zzz-no-match"))
+            advanceUntilIdle()
+            assertTrue(vm.state.value.isEmpty)
+            assertNull(vm.state.value.error)
+        }
 }

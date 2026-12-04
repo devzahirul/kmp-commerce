@@ -9,7 +9,11 @@ import coil3.compose.AsyncImage
 
 /** Remote image with a neutral placeholder background (no layout shift while loading). */
 @Composable
-fun ProductImage(url: String, contentDescription: String?, modifier: Modifier = Modifier) {
+fun ProductImage(
+    url: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+) {
     AsyncImage(
         model = url,
         contentDescription = contentDescription,

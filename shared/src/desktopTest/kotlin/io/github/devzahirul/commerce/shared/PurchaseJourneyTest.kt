@@ -33,7 +33,15 @@ class PurchaseJourneyTest {
     @BeforeTest
     fun startDi() {
         startKoin {
-            modules(appModules(AppConfig(mockLatency = Duration.ZERO), platform = module { single<SqlDriverFactory> { JvmSqlDriverFactory(inMemory = true) } }))
+            modules(
+                appModules(
+                    AppConfig(mockLatency = Duration.ZERO),
+                    platform =
+                        module {
+                            single<SqlDriverFactory> { JvmSqlDriverFactory(inMemory = true) }
+                        },
+                ),
+            )
         }
     }
 
@@ -41,51 +49,55 @@ class PurchaseJourneyTest {
     fun stopDi() = stopKoin()
 
     /** Waits for content *and* for NavDisplay's transition animation to settle before interacting. */
-    private fun ComposeUiTest.awaitText(text: String, substring: Boolean = false) {
+    private fun ComposeUiTest.awaitText(
+        text: String,
+        substring: Boolean = false,
+    ) {
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
         waitForIdle()
     }
 
     @Test
-    fun browseAddToCartSignInAndPlaceOrder() = runComposeUiTest {
-        setContent { App() }
+    fun browseAddToCartSignInAndPlaceOrder() =
+        runComposeUiTest {
+            setContent { App() }
 
-        // Browse -> product detail
-        awaitText("Wireless Earbuds")
-        onNodeWithText("Wireless Earbuds").performClick()
-        awaitText("Add to cart")
-        onNodeWithContentDescription("Increase quantity of Wireless Earbuds").performScrollTo().performClick()
-        onNode(hasText("Add to cart") and hasClickAction()).performScrollTo().performClick()
-        // Durable outcome (badge) rather than the transient snackbar.
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription("Cart, 2 items")).fetchSemanticsNodes().isNotEmpty() }
+            // Browse -> product detail
+            awaitText("Wireless Earbuds")
+            onNodeWithText("Wireless Earbuds").performClick()
+            awaitText("Add to cart")
+            onNodeWithContentDescription("Increase quantity of Wireless Earbuds").performScrollTo().performClick()
+            onNode(hasText("Add to cart") and hasClickAction()).performScrollTo().performClick()
+            // Durable outcome (badge) rather than the transient snackbar.
+            waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription("Cart, 2 items")).fetchSemanticsNodes().isNotEmpty() }
 
-        // Cart badge + cart
-        onNodeWithContentDescription("Cart, 2 items").performClick()
-        awaitText("Checkout")
-        onNode(hasText("Checkout") and hasClickAction()).performClick()
+            // Cart badge + cart
+            onNodeWithContentDescription("Cart, 2 items").performClick()
+            awaitText("Checkout")
+            onNode(hasText("Checkout") and hasClickAction()).performClick()
 
-        // Checkout is auth-guarded -> login -> back to checkout
-        awaitText("Welcome back")
-        onNodeWithText("Use demo account").performClick()
-        onNode(hasText("Sign in") and hasClickAction()).performClick()
-        awaitText("Shipping address")
+            // Checkout is auth-guarded -> login -> back to checkout
+            awaitText("Welcome back")
+            onNodeWithText("Use demo account").performClick()
+            onNode(hasText("Sign in") and hasClickAction()).performClick()
+            awaitText("Shipping address")
 
-        // Fill address, apply promo, place order
-        onNodeWithText("Full name").performTextInput("Ada Lovelace")
-        onNodeWithText("Address line 1").performTextInput("12 Analytical St")
-        onNodeWithText("City").performTextInput("London")
-        onNodeWithText("Postal code").performTextInput("NW1 6XE")
-        onNodeWithText("Country").performTextInput("UK")
-        onNodeWithText("Code (try SAVE10)").performScrollTo().performTextInput("SAVE10")
-        onNodeWithText("Apply").performClick()
-        awaitText("Applied SAVE10")
-        onNode(hasText("Place order", substring = true) and hasClickAction()).performScrollTo().performClick()
+            // Fill address, apply promo, place order
+            onNodeWithText("Full name").performTextInput("Ada Lovelace")
+            onNodeWithText("Address line 1").performTextInput("12 Analytical St")
+            onNodeWithText("City").performTextInput("London")
+            onNodeWithText("Postal code").performTextInput("NW1 6XE")
+            onNodeWithText("Country").performTextInput("UK")
+            onNodeWithText("Code (try SAVE10)").performScrollTo().performTextInput("SAVE10")
+            onNodeWithText("Apply").performClick()
+            awaitText("Applied SAVE10")
+            onNode(hasText("Place order", substring = true) and hasClickAction()).performScrollTo().performClick()
 
-        // Confirmation; cart emptied; order visible in account
-        awaitText("Thank you! Your order is placed.")
-        onNodeWithContentDescription("Cart, 0 items").assertExists()
-        onNodeWithText("Account").performClick()
-        awaitText("ORD-", substring = true)
-        onNodeWithTag("no-orders").assertDoesNotExist()
-    }
+            // Confirmation; cart emptied; order visible in account
+            awaitText("Thank you! Your order is placed.")
+            onNodeWithContentDescription("Cart, 0 items").assertExists()
+            onNodeWithText("Account").performClick()
+            awaitText("ORD-", substring = true)
+            onNodeWithTag("no-orders").assertDoesNotExist()
+        }
 }

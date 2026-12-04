@@ -27,14 +27,21 @@ import io.github.devzahirul.commerce.core.domain.validation.CredentialsValidator
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun LoginRoute(onSignedIn: () -> Unit, viewModel: LoginViewModel = koinViewModel()) {
+fun LoginRoute(
+    onSignedIn: () -> Unit,
+    viewModel: LoginViewModel = koinViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.isSignedIn) { if (state.isSignedIn) onSignedIn() }
     LoginScreen(state, viewModel::onAction)
 }
 
 @Composable
-fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit, modifier: Modifier = Modifier) {
+fun LoginScreen(
+    state: LoginUiState,
+    onAction: (LoginAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -49,7 +56,9 @@ fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit, modifier: 
             )
             Spacer(Modifier.height(8.dp))
             if (state.isRegister) {
-                FormTextField(state.name, { onAction(LoginAction.NameChanged(it)) }, "Full name", error = state.fieldErrors[CredentialsValidator.FIELD_NAME])
+                FormTextField(state.name, {
+                    onAction(LoginAction.NameChanged(it))
+                }, "Full name", error = state.fieldErrors[CredentialsValidator.FIELD_NAME])
             }
             FormTextField(
                 state.email,
@@ -66,10 +75,17 @@ fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit, modifier: 
                 isPassword = true,
             )
             state.errorMessage?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("login-error"))
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("login-error"),
+                )
             }
             Spacer(Modifier.height(8.dp))
-            PrimaryButton(if (state.isRegister) "Create account" else "Sign in", onClick = { onAction(LoginAction.Submit) }, loading = state.isSubmitting)
+            PrimaryButton(if (state.isRegister) "Create account" else "Sign in", onClick = {
+                onAction(LoginAction.Submit)
+            }, loading = state.isSubmitting)
             TextButton(onClick = { onAction(LoginAction.ToggleMode) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(if (state.isRegister) "Already have an account? Sign in" else "New here? Create an account")
             }

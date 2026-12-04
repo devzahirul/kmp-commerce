@@ -45,21 +45,30 @@ object TestData {
         stock = stock,
     )
 
-    fun cartItem(id: String = "p1", priceCents: Long = 1_000, quantity: Int = 1, stock: Int = 10) =
-        CartItem(ProductId(id), "Product $id", "https://example.com/$id.png", usd(priceCents), quantity, stock)
+    fun cartItem(
+        id: String = "p1",
+        priceCents: Long = 1_000,
+        quantity: Int = 1,
+        stock: Int = 10,
+    ) = CartItem(ProductId(id), "Product $id", "https://example.com/$id.png", usd(priceCents), quantity, stock)
 
     val user = User(id = "u1", email = "ada@example.com", name = "Ada Lovelace")
     val session = Session(token = "token-1", user = user)
 
-    val address = Address(
-        fullName = "Ada Lovelace",
-        line1 = "12 Analytical St",
-        city = "London",
-        postalCode = "NW1 6XE",
-        country = "UK",
-    )
+    val address =
+        Address(
+            fullName = "Ada Lovelace",
+            line1 = "12 Analytical St",
+            city = "London",
+            postalCode = "NW1 6XE",
+            country = "UK",
+        )
 
-    fun order(id: String = "o1", totalCents: Long = 2_000, createdAt: Instant = Instant.fromEpochSeconds(1_700_000_000)) = Order(
+    fun order(
+        id: String = "o1",
+        totalCents: Long = 2_000,
+        createdAt: Instant = Instant.fromEpochSeconds(1_700_000_000),
+    ) = Order(
         id = OrderId(id),
         createdAt = createdAt,
         status = OrderStatus.PLACED,

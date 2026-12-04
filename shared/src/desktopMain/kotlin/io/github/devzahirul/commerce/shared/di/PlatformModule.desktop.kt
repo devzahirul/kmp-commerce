@@ -6,7 +6,8 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.java.Java
 import org.koin.dsl.module
 
-actual fun platformModule() = module {
-    single<SqlDriverFactory> { JvmSqlDriverFactory() }
-    single<HttpClientEngine> { Java.create() }
-}
+actual fun platformModule() =
+    module {
+        single<SqlDriverFactory> { JvmSqlDriverFactory() }
+        single<HttpClientEngine> { Java.create() }
+    }

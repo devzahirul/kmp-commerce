@@ -44,14 +44,16 @@ class AppResultTest {
     }
 
     @Test
-    fun `runCatchingApp maps thrown exceptions to Unknown`() = runTest {
-        val r = runCatchingApp<Int> { error("boom") }
-        assertIs<AppError.Unknown>(r.errorOrNull())
-    }
+    fun `runCatchingApp maps thrown exceptions to Unknown`() =
+        runTest {
+            val r = runCatchingApp<Int> { error("boom") }
+            assertIs<AppError.Unknown>(r.errorOrNull())
+        }
 
     @Test
-    fun `runCatchingApp never swallows cancellation`() = runTest {
-        // Swallowing CancellationException breaks structured concurrency (zombie coroutines).
-        assertFailsWith<CancellationException> { runCatchingApp<Int> { throw CancellationException("cancelled") } }
-    }
+    fun `runCatchingApp never swallows cancellation`() =
+        runTest {
+            // Swallowing CancellationException breaks structured concurrency (zombie coroutines).
+            assertFailsWith<CancellationException> { runCatchingApp<Int> { throw CancellationException("cancelled") } }
+        }
 }

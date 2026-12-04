@@ -28,17 +28,18 @@ fun currencyOf(code: String): Currency = Currency.entries.firstOrNull { it.name 
 
 fun CategoryDto.toDomain() = Category(CategoryId(id), name)
 
-fun ProductDto.toDomain(): Product = Product(
-    id = ProductId(id),
-    title = title,
-    description = description,
-    price = Money(priceMinor, currencyOf(currency)),
-    imageUrl = imageUrl,
-    category = category.toDomain(),
-    rating = rating,
-    ratingCount = ratingCount,
-    stock = stock.coerceAtLeast(0),
-)
+fun ProductDto.toDomain(): Product =
+    Product(
+        id = ProductId(id),
+        title = title,
+        description = description,
+        price = Money(priceMinor, currencyOf(currency)),
+        imageUrl = imageUrl,
+        category = category.toDomain(),
+        rating = rating,
+        ratingCount = ratingCount,
+        stock = stock.coerceAtLeast(0),
+    )
 
 fun AuthResponseDto.toDomain() = Session(token = token, user = User(user.id, user.email, user.name))
 
@@ -53,22 +54,26 @@ fun OrderDto.toDomain(): Order {
         createdAt = Instant.parse(createdAt),
         status = enumOrDefault(status, OrderStatus.PLACED),
         lines = lines.map { OrderLine(ProductId(it.productId), it.title, Money(it.unitPriceMinor, cur), it.quantity) },
-        breakdown = PriceBreakdown(
-            subtotal = Money(subtotalMinor, cur),
-            discount = Money(discountMinor, cur),
-            shipping = Money(shippingMinor, cur),
-            tax = Money(taxMinor, cur),
-        ),
+        breakdown =
+            PriceBreakdown(
+                subtotal = Money(subtotalMinor, cur),
+                discount = Money(discountMinor, cur),
+                shipping = Money(shippingMinor, cur),
+                tax = Money(taxMinor, cur),
+            ),
         shippingAddress = shippingAddress.toDomain(),
         shippingMethod = enumOrDefault(shippingMethod, ShippingMethod.STANDARD),
         paymentMethod = enumOrDefault(paymentMethod, PaymentMethod.CARD),
     )
 }
 
-fun PromotionDto.toDomain(): Promotion = when (type) {
-    PromotionDto.TYPE_AMOUNT -> Promotion.AmountOff(code, Money(value, currencyOf(currency ?: "USD")))
-    else -> Promotion.PercentOff(code, value.toInt())
-}
+fun PromotionDto.toDomain(): Promotion =
+    when (type) {
+        PromotionDto.TYPE_AMOUNT -> Promotion.AmountOff(code, Money(value, currencyOf(currency ?: "USD")))
+        else -> Promotion.PercentOff(code, value.toInt())
+    }
 
-inline fun <reified E : Enum<E>> enumOrDefault(name: String, default: E): E =
-    enumValues<E>().firstOrNull { it.name == name } ?: default
+inline fun <reified E : Enum<E>> enumOrDefault(
+    name: String,
+    default: E,
+): E = enumValues<E>().firstOrNull { it.name == name } ?: default

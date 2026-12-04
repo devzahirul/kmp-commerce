@@ -19,7 +19,6 @@ enum class Currency(val symbol: String, val fractionDigits: Int) {
  * fast, and overflow only past ~92 quadrillion dollars.
  */
 data class Money(val amountMinor: Long, val currency: Currency) : Comparable<Money> {
-
     val isZero: Boolean get() = amountMinor == 0L
 
     operator fun plus(other: Money): Money = sameCurrency(other) { Money(amountMinor + other.amountMinor, currency) }
@@ -50,12 +49,21 @@ data class Money(val amountMinor: Long, val currency: Currency) : Comparable<Mon
         val sign = if (amountMinor < 0) "-" else ""
         val abs = amountMinor.absoluteValue
         val divisor = pow10(currency.fractionDigits)
-        val major = (abs / divisor).toString().reversed().chunked(3).joinToString(",").reversed()
+        val major =
+            (abs / divisor)
+                .toString()
+                .reversed()
+                .chunked(3)
+                .joinToString(",")
+                .reversed()
         val minor = if (currency.fractionDigits == 0) "" else "." + (abs % divisor).toString().padStart(currency.fractionDigits, '0')
         return "$sign${currency.symbol}$major$minor"
     }
 
-    private inline fun <T> sameCurrency(other: Money, block: () -> T): T {
+    private inline fun <T> sameCurrency(
+        other: Money,
+        block: () -> T,
+    ): T {
         require(currency == other.currency) { "Currency mismatch: $currency vs ${other.currency}" }
         return block()
     }
@@ -67,7 +75,10 @@ data class Money(val amountMinor: Long, val currency: Currency) : Comparable<Mon
         fun zero(currency: Currency): Money = Money(0, currency)
 
         /** Parses a plain decimal string ("19.99") without going through floating point. */
-        fun of(decimal: String, currency: Currency): Money {
+        fun of(
+            decimal: String,
+            currency: Currency,
+        ): Money {
             val parts = decimal.trim().split('.')
             require(parts.size in 1..2 && parts[0].isNotEmpty()) { "Invalid amount '$decimal'" }
             val fraction = parts.getOrElse(1) { "" }

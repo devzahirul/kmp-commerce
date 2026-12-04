@@ -37,7 +37,11 @@ import io.github.devzahirul.commerce.feature.cart.PriceBreakdownTable
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun CheckoutRoute(onOrderPlaced: (String) -> Unit, onSignInRequired: () -> Unit, viewModel: CheckoutViewModel = koinViewModel()) {
+fun CheckoutRoute(
+    onOrderPlaced: (String) -> Unit,
+    onSignInRequired: () -> Unit,
+    viewModel: CheckoutViewModel = koinViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.placedOrderId) { state.placedOrderId?.let(onOrderPlaced) }
     LaunchedEffect(state.requiresSignIn) { if (state.requiresSignIn) onSignInRequired() }
@@ -45,9 +49,17 @@ fun CheckoutRoute(onOrderPlaced: (String) -> Unit, onSignInRequired: () -> Unit,
 }
 
 @Composable
-fun CheckoutScreen(state: CheckoutUiState, onAction: (CheckoutAction) -> Unit, modifier: Modifier = Modifier) {
+fun CheckoutScreen(
+    state: CheckoutUiState,
+    onAction: (CheckoutAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).widthIn(max = 640.dp),
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+            .widthIn(max = 640.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Section("Shipping address")
@@ -62,8 +74,12 @@ fun CheckoutScreen(state: CheckoutUiState, onAction: (CheckoutAction) -> Unit, m
 
         Section("Delivery")
         Column(Modifier.selectableGroup()) {
-            ChoiceRow("Standard (3–5 days)", state.shippingMethod == ShippingMethod.STANDARD) { onAction(CheckoutAction.ShippingSelected(ShippingMethod.STANDARD)) }
-            ChoiceRow("Express (1–2 days)", state.shippingMethod == ShippingMethod.EXPRESS) { onAction(CheckoutAction.ShippingSelected(ShippingMethod.EXPRESS)) }
+            ChoiceRow("Standard (3–5 days)", state.shippingMethod == ShippingMethod.STANDARD) {
+                onAction(CheckoutAction.ShippingSelected(ShippingMethod.STANDARD))
+            }
+            ChoiceRow("Express (1–2 days)", state.shippingMethod == ShippingMethod.EXPRESS) {
+                onAction(CheckoutAction.ShippingSelected(ShippingMethod.EXPRESS))
+            }
         }
 
         Section("Payment")
@@ -84,7 +100,9 @@ fun CheckoutScreen(state: CheckoutUiState, onAction: (CheckoutAction) -> Unit, m
             )
             OutlinedButton(onClick = { onAction(CheckoutAction.ApplyPromo) }, enabled = !state.isApplyingPromo) { Text("Apply") }
         }
-        state.appliedPromotion?.let { Text("Applied ${it.code}", color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("promo-applied")) }
+        state.appliedPromotion?.let {
+            Text("Applied ${it.code}", color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("promo-applied"))
+        }
 
         Section("Order summary")
         PriceBreakdownTable(state.breakdown)
@@ -100,8 +118,7 @@ fun CheckoutScreen(state: CheckoutUiState, onAction: (CheckoutAction) -> Unit, m
 }
 
 @Composable
-private fun Section(title: String) =
-    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+private fun Section(title: String) = Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
 
 @Composable
 private fun AddressField(
@@ -122,7 +139,11 @@ private fun AddressField(
 
 /** Whole row is the touch target, announced as a radio button (Role.RadioButton). */
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+private fun ChoiceRow(
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().selectable(selected = selected, onClick = onSelect, role = Role.RadioButton).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -133,8 +154,9 @@ private fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit) {
 }
 
 private val PaymentMethod.label: String
-    get() = when (this) {
-        PaymentMethod.CARD -> "Card (mock)"
-        PaymentMethod.PAYPAL -> "PayPal (mock)"
-        PaymentMethod.CASH_ON_DELIVERY -> "Cash on delivery"
-    }
+    get() =
+        when (this) {
+            PaymentMethod.CARD -> "Card (mock)"
+            PaymentMethod.PAYPAL -> "PayPal (mock)"
+            PaymentMethod.CASH_ON_DELIVERY -> "Cash on delivery"
+        }

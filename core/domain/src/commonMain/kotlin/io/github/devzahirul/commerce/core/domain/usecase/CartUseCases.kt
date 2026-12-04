@@ -21,10 +21,18 @@ import kotlinx.coroutines.flow.map
 
 /** Adds [quantity] of [product], merging with an existing line. Stock is a hard limit. */
 class AddToCartUseCase(private val cartRepository: CartRepository) {
-    suspend operator fun invoke(product: Product, quantity: Int = 1): AppResult<Int> {
+    suspend operator fun invoke(
+        product: Product,
+        quantity: Int = 1,
+    ): AppResult<Int> {
         require(quantity > 0) { "quantity must be positive" }
         if (!product.isInStock) return AppResult.Failure(AppError.Conflict("${product.title} is out of stock"))
-        val existing = cartRepository.current().items.firstOrNull { it.productId == product.id }?.quantity ?: 0
+        val existing =
+            cartRepository
+                .current()
+                .items
+                .firstOrNull { it.productId == product.id }
+                ?.quantity ?: 0
         val newQuantity = existing + quantity
         if (newQuantity > product.stock) {
             return AppResult.Failure(AppError.Conflict("Only ${product.stock} of ${product.title} available"))
@@ -49,12 +57,18 @@ class UpdateCartQuantityUseCase(private val cartRepository: CartRepository) {
      * Relative change computed from the *persisted* quantity, never from (possibly stale) UI state:
      * three quick taps on "−" must remove three items, not one (lost-update race).
      */
-    suspend fun adjust(productId: ProductId, delta: Int) {
+    suspend fun adjust(
+        productId: ProductId,
+        delta: Int,
+    ) {
         val line = cartRepository.current().items.firstOrNull { it.productId == productId } ?: return
         invoke(productId, line.quantity + delta)
     }
 
-    suspend operator fun invoke(productId: ProductId, quantity: Int) {
+    suspend operator fun invoke(
+        productId: ProductId,
+        quantity: Int,
+    ) {
         val line = cartRepository.current().items.firstOrNull { it.productId == productId } ?: return
         if (quantity <= 0) {
             cartRepository.remove(productId)
@@ -70,11 +84,12 @@ class ObserveCartSummaryUseCase(
     private val cartRepository: CartRepository,
     private val priceCalculator: PriceCalculator,
 ) {
-    operator fun invoke(): Flow<CartSummary> = cartRepository.cart.map { cart ->
-        CartSummary(
-            cart = cart,
-            breakdown = priceCalculator.calculate(cart.subtotal),
-            amountToFreeShipping = priceCalculator.amountToFreeShipping(cart.subtotal),
-        )
-    }
+    operator fun invoke(): Flow<CartSummary> =
+        cartRepository.cart.map { cart ->
+            CartSummary(
+                cart = cart,
+                breakdown = priceCalculator.calculate(cart.subtotal),
+                amountToFreeShipping = priceCalculator.amountToFreeShipping(cart.subtotal),
+            )
+        }
 }

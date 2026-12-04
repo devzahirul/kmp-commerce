@@ -81,10 +81,11 @@ class ProductDetailViewModel(
         if (!s.canAddToCart) return
         _state.update { it.copy(isAddingToCart = true) }
         viewModelScope.launch {
-            val message = when (val result = addToCart(product, s.quantity)) {
-                is AppResult.Success -> "Added ${s.quantity} to cart"
-                is AppResult.Failure -> result.error.userMessage
-            }
+            val message =
+                when (val result = addToCart(product, s.quantity)) {
+                    is AppResult.Success -> "Added ${s.quantity} to cart"
+                    is AppResult.Failure -> result.error.userMessage
+                }
             _state.update { it.copy(isAddingToCart = false, message = message) }
         }
     }

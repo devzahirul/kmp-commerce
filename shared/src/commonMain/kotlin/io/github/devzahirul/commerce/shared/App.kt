@@ -44,7 +44,11 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun App() {
     setSingletonImageLoaderFactory { context ->
-        ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory()) }.crossfade(true).build()
+        ImageLoader
+            .Builder(context)
+            .components { add(KtorNetworkFetcherFactory()) }
+            .crossfade(true)
+            .build()
     }
     CommerceTheme {
         val shell: ShellViewModel = koinViewModel()
@@ -62,36 +66,44 @@ fun App() {
                 backStack = navigator.backStack,
                 onBack = { navigator.goBack() },
                 modifier = Modifier.padding(padding),
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(),
-                    // Scopes each ViewModel to its back-stack entry: cleared when the entry is popped.
-                    rememberViewModelStoreNavEntryDecorator(),
-                ),
-                entryProvider = entryProvider {
-                    entry<Route.Catalog> { CatalogRoute(onProductClick = { navigator.navigate(Route.ProductDetail(it)) }) }
-                    entry<Route.ProductDetail> { ProductDetailRoute(it.productId) }
-                    entry<Route.Cart> {
-                        CartRoute(
-                            onCheckout = { navigator.navigate(Route.Checkout) },
-                            onBrowse = { navigator.selectTab(TopLevelDestination.SHOP) },
-                            onProductClick = { id -> navigator.navigate(Route.ProductDetail(id)) },
-                        )
-                    }
-                    entry<Route.Checkout> {
-                        CheckoutRoute(
-                            onOrderPlaced = navigator::onOrderPlaced,
-                            onSignInRequired = { navigator.navigate(Route.Login(next = Route.Checkout)) },
-                        )
-                    }
-                    entry<Route.OrderConfirmation> {
-                        OrderDetailRoute(it.orderId, isConfirmation = true, onContinueShopping = { navigator.selectTab(TopLevelDestination.SHOP) })
-                    }
-                    entry<Route.Account> {
-                        AccountRoute(onOrderClick = { id -> navigator.navigate(Route.OrderDetail(id)) }, onSignedOut = navigator::onSignedOut)
-                    }
-                    entry<Route.OrderDetail> { OrderDetailRoute(it.orderId, isConfirmation = false, onContinueShopping = {}) }
-                    entry<Route.Login> { LoginRoute(onSignedIn = navigator::onSignedIn) }
-                },
+                entryDecorators =
+                    listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        // Scopes each ViewModel to its back-stack entry: cleared when the entry is popped.
+                        rememberViewModelStoreNavEntryDecorator(),
+                    ),
+                entryProvider =
+                    entryProvider {
+                        entry<Route.Catalog> { CatalogRoute(onProductClick = { navigator.navigate(Route.ProductDetail(it)) }) }
+                        entry<Route.ProductDetail> { ProductDetailRoute(it.productId) }
+                        entry<Route.Cart> {
+                            CartRoute(
+                                onCheckout = { navigator.navigate(Route.Checkout) },
+                                onBrowse = { navigator.selectTab(TopLevelDestination.SHOP) },
+                                onProductClick = { id -> navigator.navigate(Route.ProductDetail(id)) },
+                            )
+                        }
+                        entry<Route.Checkout> {
+                            CheckoutRoute(
+                                onOrderPlaced = navigator::onOrderPlaced,
+                                onSignInRequired = { navigator.navigate(Route.Login(next = Route.Checkout)) },
+                            )
+                        }
+                        entry<Route.OrderConfirmation> {
+                            OrderDetailRoute(
+                                it.orderId,
+                                isConfirmation = true,
+                                onContinueShopping = { navigator.selectTab(TopLevelDestination.SHOP) },
+                            )
+                        }
+                        entry<Route.Account> {
+                            AccountRoute(onOrderClick = { id ->
+                                navigator.navigate(Route.OrderDetail(id))
+                            }, onSignedOut = navigator::onSignedOut)
+                        }
+                        entry<Route.OrderDetail> { OrderDetailRoute(it.orderId, isConfirmation = false, onContinueShopping = {}) }
+                        entry<Route.Login> { LoginRoute(onSignedIn = navigator::onSignedIn) }
+                    },
             )
         }
     }
@@ -111,7 +123,10 @@ private fun TopBar(navigator: Navigator) {
 }
 
 @Composable
-private fun BottomBar(navigator: Navigator, cartCount: Int) {
+private fun BottomBar(
+    navigator: Navigator,
+    cartCount: Int,
+) {
     NavigationBar {
         TopLevelDestination.entries.forEach { destination ->
             NavigationBarItem(
@@ -125,29 +140,32 @@ private fun BottomBar(navigator: Navigator, cartCount: Int) {
                         Icon(destination.icon, contentDescription = null)
                     }
                 },
-                modifier = Modifier.semantics {
-                    if (destination == TopLevelDestination.CART) contentDescription = "Cart, $cartCount items"
-                },
+                modifier =
+                    Modifier.semantics {
+                        if (destination == TopLevelDestination.CART) contentDescription = "Cart, $cartCount items"
+                    },
             )
         }
     }
 }
 
 private val TopLevelDestination.icon
-    get() = when (this) {
-        TopLevelDestination.SHOP -> CommerceIcons.Store
-        TopLevelDestination.CART -> CommerceIcons.Cart
-        TopLevelDestination.ACCOUNT -> CommerceIcons.Person
-    }
+    get() =
+        when (this) {
+            TopLevelDestination.SHOP -> CommerceIcons.Store
+            TopLevelDestination.CART -> CommerceIcons.Cart
+            TopLevelDestination.ACCOUNT -> CommerceIcons.Person
+        }
 
 private val Route.title: String
-    get() = when (this) {
-        Route.Catalog -> "KMP Commerce"
-        is Route.ProductDetail -> "Product"
-        Route.Cart -> "Cart"
-        Route.Checkout -> "Checkout"
-        is Route.OrderConfirmation -> "Order placed"
-        Route.Account -> "Account"
-        is Route.OrderDetail -> "Order"
-        is Route.Login -> "Sign in"
-    }
+    get() =
+        when (this) {
+            Route.Catalog -> "KMP Commerce"
+            is Route.ProductDetail -> "Product"
+            Route.Cart -> "Cart"
+            Route.Checkout -> "Checkout"
+            is Route.OrderConfirmation -> "Order placed"
+            Route.Account -> "Account"
+            is Route.OrderDetail -> "Order"
+            is Route.Login -> "Sign in"
+        }

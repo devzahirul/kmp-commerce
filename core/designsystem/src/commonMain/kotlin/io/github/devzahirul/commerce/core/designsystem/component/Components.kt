@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -20,16 +24,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.drop
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,17 +39,21 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import io.github.devzahirul.commerce.core.designsystem.icon.CommerceIcons
 import io.github.devzahirul.commerce.core.designsystem.theme.PriceTextStyle
 import io.github.devzahirul.commerce.core.model.Money
+import kotlinx.coroutines.flow.drop
 
 /** Minimum touch target recommended by both Material and Apple HIG. */
 val MinTouchTarget = 48.dp
 
 @Composable
-fun PriceText(price: Money, modifier: Modifier = Modifier, strikeThrough: Boolean = false) {
+fun PriceText(
+    price: Money,
+    modifier: Modifier = Modifier,
+    strikeThrough: Boolean = false,
+) {
     Text(
         text = price.format(),
         style = PriceTextStyle,
@@ -108,7 +112,11 @@ fun QuantityStepper(
 }
 
 @Composable
-fun RatingRow(rating: Double, count: Int, modifier: Modifier = Modifier) {
+fun RatingRow(
+    rating: Double,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
     Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Icon(CommerceIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
         Spacer(Modifier.size(4.dp))
@@ -140,7 +148,12 @@ fun MessageState(
     ) {
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(
+            message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = onAction, modifier = Modifier.heightIn(min = MinTouchTarget)) { Text(actionLabel) }
@@ -149,12 +162,20 @@ fun MessageState(
 }
 
 @Composable
-fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) =
-    MessageState("Something went wrong", message, modifier.testTag("error"), actionLabel = "Try again", onAction = onRetry)
+fun ErrorState(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) = MessageState("Something went wrong", message, modifier.testTag("error"), actionLabel = "Try again", onAction = onRetry)
 
 @Composable
-fun EmptyState(title: String, message: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) =
-    MessageState(title, message, modifier.testTag("empty"), actionLabel, onAction)
+fun EmptyState(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) = MessageState(title, message, modifier.testTag("empty"), actionLabel, onAction)
 
 /**
  * Text field bound to a ViewModel-owned String.

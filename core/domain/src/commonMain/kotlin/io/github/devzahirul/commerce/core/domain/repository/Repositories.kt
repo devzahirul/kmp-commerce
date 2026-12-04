@@ -25,7 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
  */
 
 interface ProductRepository {
-    suspend fun getProducts(query: ProductQuery, page: Int): AppResult<Page<Product>>
+    suspend fun getProducts(
+        query: ProductQuery,
+        page: Int,
+    ): AppResult<Page<Product>>
 
     suspend fun getProduct(id: ProductId): AppResult<Product>
 
@@ -48,9 +51,16 @@ interface CartRepository {
 interface AuthRepository {
     val session: StateFlow<Session?>
 
-    suspend fun login(email: String, password: String): AppResult<Session>
+    suspend fun login(
+        email: String,
+        password: String,
+    ): AppResult<Session>
 
-    suspend fun register(name: String, email: String, password: String): AppResult<Session>
+    suspend fun register(
+        name: String,
+        email: String,
+        password: String,
+    ): AppResult<Session>
 
     suspend fun logout()
 }
@@ -70,7 +80,10 @@ interface OrderRepository {
      * Places an order. The server de-duplicates on [idempotencyKey], so retrying after a timeout
      * (when we cannot know whether the first request landed) never creates a second order.
      */
-    suspend fun placeOrder(request: OrderRequest, idempotencyKey: String): AppResult<Order>
+    suspend fun placeOrder(
+        request: OrderRequest,
+        idempotencyKey: String,
+    ): AppResult<Order>
 
     suspend fun getOrders(): AppResult<List<Order>>
 

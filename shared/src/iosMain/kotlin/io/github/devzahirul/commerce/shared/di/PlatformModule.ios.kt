@@ -6,7 +6,8 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
 import org.koin.dsl.module
 
-actual fun platformModule() = module {
-    single<SqlDriverFactory> { NativeSqlDriverFactory() }
-    single<HttpClientEngine> { Darwin.create() }
-}
+actual fun platformModule() =
+    module {
+        single<SqlDriverFactory> { NativeSqlDriverFactory() }
+        single<HttpClientEngine> { Darwin.create() }
+    }

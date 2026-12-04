@@ -46,94 +46,102 @@ class CheckoutViewModelTest {
     }
 
     @Test
-    fun `totals reflect cart and shipping method`() = runViewModelTest {
-        val vm = vm()
-        assertEquals(usd(499), vm.state.value.breakdown.shipping)
-        vm.onAction(CheckoutAction.ShippingSelected(ShippingMethod.EXPRESS))
-        assertEquals(usd(1_499), vm.state.value.breakdown.shipping)
-    }
+    fun `totals reflect cart and shipping method`() =
+        runViewModelTest {
+            val vm = vm()
+            assertEquals(usd(499), vm.state.value.breakdown.shipping)
+            vm.onAction(CheckoutAction.ShippingSelected(ShippingMethod.EXPRESS))
+            assertEquals(usd(1_499), vm.state.value.breakdown.shipping)
+        }
 
     @Test
-    fun `valid promo updates totals, invalid shows error`() = runViewModelTest {
-        val vm = vm()
-        vm.onAction(CheckoutAction.PromoChanged("save10"))
-        vm.onAction(CheckoutAction.ApplyPromo)
-        advanceUntilIdle()
-        assertEquals(usd(300), vm.state.value.breakdown.discount)
+    fun `valid promo updates totals, invalid shows error`() =
+        runViewModelTest {
+            val vm = vm()
+            vm.onAction(CheckoutAction.PromoChanged("save10"))
+            vm.onAction(CheckoutAction.ApplyPromo)
+            advanceUntilIdle()
+            assertEquals(usd(300), vm.state.value.breakdown.discount)
 
-        vm.onAction(CheckoutAction.PromoChanged("BOGUS"))
-        vm.onAction(CheckoutAction.ApplyPromo)
-        advanceUntilIdle()
-        assertTrue(vm.state.value.promoError != null)
-        assertNull(vm.state.value.appliedPromotion, "an invalid code removes the previous discount")
-    }
-
-    @Test
-    fun `place order succeeds and exposes the order id`() = runViewModelTest {
-        val vm = vm()
-        vm.onAction(CheckoutAction.PlaceOrder)
-        advanceUntilIdle()
-        assertEquals("order-key-1", vm.state.value.placedOrderId)
-        assertTrue(cart.current().isEmpty)
-    }
+            vm.onAction(CheckoutAction.PromoChanged("BOGUS"))
+            vm.onAction(CheckoutAction.ApplyPromo)
+            advanceUntilIdle()
+            assertTrue(vm.state.value.promoError != null)
+            assertNull(vm.state.value.appliedPromotion, "an invalid code removes the previous discount")
+        }
 
     @Test
-    fun `address errors are shown per field and nothing is sent`() = runViewModelTest {
-        val vm = vm()
-        vm.onAction(CheckoutAction.AddressChanged(AddressValidator.FIELD_CITY, ""))
-        vm.onAction(CheckoutAction.PlaceOrder)
-        advanceUntilIdle()
-        assertTrue(AddressValidator.FIELD_CITY in vm.state.value.fieldErrors)
-        assertTrue(orders.placedRequests.isEmpty())
-    }
+    fun `place order succeeds and exposes the order id`() =
+        runViewModelTest {
+            val vm = vm()
+            vm.onAction(CheckoutAction.PlaceOrder)
+            advanceUntilIdle()
+            assertEquals("order-key-1", vm.state.value.placedOrderId)
+            assertTrue(cart.current().isEmpty)
+        }
 
     @Test
-    fun `ambiguous failure keeps the idempotency key for the retry`() = runViewModelTest {
-        val vm = vm()
-        orders.placeOrderFailure = AppError.Network
-        vm.onAction(CheckoutAction.PlaceOrder)
-        advanceUntilIdle()
-        orders.placeOrderFailure = null
-        vm.onAction(CheckoutAction.PlaceOrder)
-        advanceUntilIdle()
-
-        val keys = orders.placedRequests.map { it.second }
-        assertEquals(listOf("key-1", "key-1"), keys)
-    }
+    fun `address errors are shown per field and nothing is sent`() =
+        runViewModelTest {
+            val vm = vm()
+            vm.onAction(CheckoutAction.AddressChanged(AddressValidator.FIELD_CITY, ""))
+            vm.onAction(CheckoutAction.PlaceOrder)
+            advanceUntilIdle()
+            assertTrue(AddressValidator.FIELD_CITY in vm.state.value.fieldErrors)
+            assertTrue(orders.placedRequests.isEmpty())
+        }
 
     @Test
-    fun `definitive rejection rotates the idempotency key`() = runViewModelTest {
-        val vm = vm()
-        orders.placeOrderFailure = AppError.Conflict("Only 1 left")
-        vm.onAction(CheckoutAction.PlaceOrder)
-        advanceUntilIdle()
-        assertEquals("Only 1 left", vm.state.value.errorMessage)
-        orders.placeOrderFailure = null
-        vm.onAction(CheckoutAction.PlaceOrder)
-        advanceUntilIdle()
+    fun `ambiguous failure keeps the idempotency key for the retry`() =
+        runViewModelTest {
+            val vm = vm()
+            orders.placeOrderFailure = AppError.Network
+            vm.onAction(CheckoutAction.PlaceOrder)
+            advanceUntilIdle()
+            orders.placeOrderFailure = null
+            vm.onAction(CheckoutAction.PlaceOrder)
+            advanceUntilIdle()
 
-        val (first, second) = orders.placedRequests.map { it.second }
-        assertNotEquals(first, second)
-    }
-
-    @Test
-    fun `double tap places a single order`() = runViewModelTest {
-        val vm = vm()
-        orders.gate = CompletableDeferred()
-        vm.onAction(CheckoutAction.PlaceOrder)
-        runCurrent()
-        vm.onAction(CheckoutAction.PlaceOrder)
-        orders.gate!!.complete(Unit)
-        advanceUntilIdle()
-        assertEquals(1, orders.placedRequests.size)
-    }
+            val keys = orders.placedRequests.map { it.second }
+            assertEquals(listOf("key-1", "key-1"), keys)
+        }
 
     @Test
-    fun `expired session is surfaced as needs sign-in`() = runViewModelTest {
-        val vm = vm()
-        auth.logout()
-        vm.onAction(CheckoutAction.PlaceOrder)
-        advanceUntilIdle()
-        assertTrue(vm.state.value.requiresSignIn)
-    }
+    fun `definitive rejection rotates the idempotency key`() =
+        runViewModelTest {
+            val vm = vm()
+            orders.placeOrderFailure = AppError.Conflict("Only 1 left")
+            vm.onAction(CheckoutAction.PlaceOrder)
+            advanceUntilIdle()
+            assertEquals("Only 1 left", vm.state.value.errorMessage)
+            orders.placeOrderFailure = null
+            vm.onAction(CheckoutAction.PlaceOrder)
+            advanceUntilIdle()
+
+            val (first, second) = orders.placedRequests.map { it.second }
+            assertNotEquals(first, second)
+        }
+
+    @Test
+    fun `double tap places a single order`() =
+        runViewModelTest {
+            val vm = vm()
+            orders.gate = CompletableDeferred()
+            vm.onAction(CheckoutAction.PlaceOrder)
+            runCurrent()
+            vm.onAction(CheckoutAction.PlaceOrder)
+            orders.gate!!.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, orders.placedRequests.size)
+        }
+
+    @Test
+    fun `expired session is surfaced as needs sign-in`() =
+        runViewModelTest {
+            val vm = vm()
+            auth.logout()
+            vm.onAction(CheckoutAction.PlaceOrder)
+            advanceUntilIdle()
+            assertTrue(vm.state.value.requiresSignIn)
+        }
 }
