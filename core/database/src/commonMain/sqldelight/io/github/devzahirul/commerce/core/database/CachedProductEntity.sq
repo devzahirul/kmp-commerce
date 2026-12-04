@@ -1,0 +1,27 @@
+-- Read-through cache of the default catalog page so the app shows products while offline.
+CREATE TABLE CachedProductEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    priceMinor INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    imageUrl TEXT NOT NULL,
+    categoryId TEXT NOT NULL,
+    categoryName TEXT NOT NULL,
+    rating REAL NOT NULL,
+    ratingCount INTEGER NOT NULL,
+    stock INTEGER NOT NULL,
+    position INTEGER NOT NULL
+);
+
+selectAll:
+SELECT * FROM CachedProductEntity ORDER BY position ASC;
+
+selectById:
+SELECT * FROM CachedProductEntity WHERE id = ?;
+
+insert:
+INSERT OR REPLACE INTO CachedProductEntity VALUES ?;
+
+deleteAll:
+DELETE FROM CachedProductEntity;

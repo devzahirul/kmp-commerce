@@ -1,0 +1,27 @@
+-- Local cart: the single source of truth for the shopper's basket (works offline, survives restarts).
+CREATE TABLE CartItemEntity (
+    productId TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    imageUrl TEXT NOT NULL,
+    unitPriceMinor INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    stock INTEGER NOT NULL CHECK (stock >= 0),
+    addedAt INTEGER NOT NULL
+);
+
+selectAll:
+SELECT * FROM CartItemEntity ORDER BY addedAt ASC, productId ASC;
+
+-- `ON CONFLICT DO UPDATE` needs SQLite 3.24 (Android 30+); minSdk 26 ships 3.18, so use
+-- INSERT OR REPLACE and carry the original addedAt forward to keep line order stable.
+upsert:
+INSERT OR REPLACE INTO CartItemEntity(productId, title, imageUrl, unitPriceMinor, currency, quantity, stock, addedAt)
+VALUES (:productId, :title, :imageUrl, :unitPriceMinor, :currency, :quantity, :stock,
+    COALESCE((SELECT addedAt FROM CartItemEntity WHERE productId = :productId), :addedAt));
+
+deleteById:
+DELETE FROM CartItemEntity WHERE productId = ?;
+
+deleteAll:
+DELETE FROM CartItemEntity;
