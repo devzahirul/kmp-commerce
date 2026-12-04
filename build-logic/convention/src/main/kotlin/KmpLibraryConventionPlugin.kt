@@ -77,7 +77,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
             testLogging {
                 events("failed", "skipped")
                 exceptionFormat = TestExceptionFormat.FULL
-                showStandardStreams = false
+                showStandardStreams = providers.gradleProperty("commerce.showTestOutput").isPresent
             }
         }
     }

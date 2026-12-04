@@ -4,6 +4,9 @@ import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 import org.gradle.kotlin.dsl.withType
+import org.gradle.api.plugins.ExtensionAware
+import org.jetbrains.compose.ComposeExtension
+import org.jetbrains.compose.DependencyCompatibilityExtension
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
@@ -32,6 +35,13 @@ class KmpComposeConventionPlugin : Plugin<Project> {
             sourceSets.getByName("commonTest").dependencies {
                 implementation(libs.lib("compose-ui-test"))
             }
+        }
+
+        extensions.configure<ComposeExtension> {
+            // Coil 3.6.3 (latest) is compiled against Skiko 0.150; CMP 1.13 resolves 0.156. Gradle
+            // keeps a single Skiko on the classpath and Coil only uses stable image-decoding APIs.
+            // Accepted deliberately (ADR-0002) — remove once Coil ships against Skiko 0.156+.
+            (this as ExtensionAware).extensions.configure<DependencyCompatibilityExtension> { exclude("io.coil-kt.coil3") }
         }
 
         extensions.configure<ComposeCompilerGradlePluginExtension> {

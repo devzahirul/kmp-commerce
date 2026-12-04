@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +66,8 @@ fun ProductDetailScreen(state: ProductDetailUiState, onAction: (ProductDetailAct
 @Composable
 private fun ProductContent(product: Product, state: ProductDetailUiState, onAction: (ProductDetailAction) -> Unit, modifier: Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ProductImage(product.imageUrl, contentDescription = product.title, modifier = Modifier.fillMaxWidth().aspectRatio(1f).widthIn(max = 600.dp))
+        // Square on phones, capped on tablets/desktop so the purchase controls stay above the fold.
+        ProductImage(product.imageUrl, contentDescription = product.title, modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).aspectRatio(1f, matchHeightConstraintsFirst = true))
         Column(Modifier.padding(20.dp)) {
             Text(product.category.name.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text(product.title, style = MaterialTheme.typography.headlineSmall)
