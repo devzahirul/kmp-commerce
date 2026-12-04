@@ -71,6 +71,13 @@ class CartUseCasesTest {
     }
 
     @Test
+    fun `adjust applies deltas to the persisted quantity`() = runTest {
+        cart.upsert(TestData.cartItem(id = "p1", quantity = 3, stock = 5))
+        repeat(3) { updateQuantity.adjust(ProductId("p1"), -1) }
+        assertTrue(cart.current().isEmpty, "three decrements from 3 must remove the line")
+    }
+
+    @Test
     fun `updating an unknown product is a no-op`() = runTest {
         updateQuantity(ProductId("missing"), 3)
         assertTrue(cart.current().isEmpty)

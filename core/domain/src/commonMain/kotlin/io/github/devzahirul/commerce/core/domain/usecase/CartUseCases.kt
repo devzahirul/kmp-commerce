@@ -45,6 +45,15 @@ class AddToCartUseCase(private val cartRepository: CartRepository) {
 
 /** Sets an absolute quantity: <= 0 removes the line, above stock is clamped to stock. */
 class UpdateCartQuantityUseCase(private val cartRepository: CartRepository) {
+    /**
+     * Relative change computed from the *persisted* quantity, never from (possibly stale) UI state:
+     * three quick taps on "−" must remove three items, not one (lost-update race).
+     */
+    suspend fun adjust(productId: ProductId, delta: Int) {
+        val line = cartRepository.current().items.firstOrNull { it.productId == productId } ?: return
+        invoke(productId, line.quantity + delta)
+    }
+
     suspend operator fun invoke(productId: ProductId, quantity: Int) {
         val line = cartRepository.current().items.firstOrNull { it.productId == productId } ?: return
         if (quantity <= 0) {
