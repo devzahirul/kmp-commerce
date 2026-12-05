@@ -3,6 +3,13 @@ plugins {
 }
 
 kotlin {
+    // SQLDelight's native driver binds the system SQLite. Its plugin adds `-lsqlite3` only to binaries
+    // of :core:database, so this module's iOS test executables must link it themselves
+    // (otherwise: "Undefined symbols _sqlite3_*" at link time, found by the first macOS CI run).
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+        binaries.all { linkerOpts("-lsqlite3") }
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(projects.core.domain)

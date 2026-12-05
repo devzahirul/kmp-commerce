@@ -38,6 +38,8 @@ targets:
           - "$(inherited)"
           - "-framework"
           - "Shared"
+          # The static Kotlin framework uses SQLDelight's native driver; the app must link SQLite.
+          - "-lsqlite3"
         # The Gradle build phase writes outside the sandbox.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     preBuildScripts:
