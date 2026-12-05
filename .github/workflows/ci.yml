@@ -25,7 +25,12 @@ permissions:
 
 env:
   # CI runs are ephemeral: no daemon, no file-system watching; keep the logs readable.
-  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
+  # Parallel cold-cache jobs can trip Maven Central rate limiting (HTTP 429, seen on the first run):
+  # retry downloads more patiently instead of failing the job.
+  GRADLE_OPTS: >-
+    -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
+    -Dorg.gradle.internal.repository.max.retries=8
+    -Dorg.gradle.internal.repository.initial.backoff=2000
   JAVA_VERSION: "21"
 
 jobs:
