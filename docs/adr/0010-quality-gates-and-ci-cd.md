@@ -22,6 +22,17 @@ not reproducible.
 coverage (summary in the job page); Android lint + debug + **minified release** build (catches R8
 breakage before release day); iOS on macOS (native tests, framework link, XcodeGen + xcodebuild).
 
+**One required check: `ci-gate`** (#33). It `needs` every other job, runs with `if: always()`, and
+fails if any of them failed or was cancelled; `skipped` passes, which leaves room for path filters (#40).
+`.github/scripts/ci-gate.sh` also fails if a job is missing from `needs`, and its tests run in CI.
+Why one aggregate check rather than marking each job required:
+- renaming a job silently drops its required check;
+- a job skipped by a path filter leaves its check pending forever;
+- with the default `if: success()`, a failed dependency *skips* the gate, and GitHub counts a skipped
+  required check as passing. That is why the gate uses `always()`.
+
+The `main` ruleset requiring `ci-gate` must be applied in the repository settings (tracked in #33).
+
 **CD (`release.yml`)** on `v*.*.*` tags: re-verify, then build Android APK/AAB (signed if secrets
 exist), desktop installers on Linux/macOS/Windows, an iOS simulator app, and publish a GitHub
 Release with generated notes. Version comes from the tag.
