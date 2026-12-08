@@ -98,11 +98,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: ./gradlew ktlintCheck detekt --continue
       # Tests the CI helper scripts: the ci-gate verdict (incl. that its `needs` lists every job in this
-      # file) and the path classification used by the `changes` job.
+      # file), the path classification used by the `changes` job, and the JUnit reporter.
       - name: Test CI scripts
         run: |
           .github/scripts/ci-gate.test.sh
           .github/scripts/changed-areas.test.sh
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -125,6 +126,11 @@ jobs:
       # desktopTest = the shared commonTest suite + Compose UI tests + E2E journey on the JVM.
       # testAndroidHostTest = the same commonTest suite against the Android variant of each module.
       - run: ./gradlew desktopTest testAndroidHostTest koverXmlReport koverHtmlReport koverVerify --continue
+      # Per-task counts and each failure in the job summary, plus annotations on the failing test line.
+      # It fails if no results exist at all, so a misconfigured test task can't pass silently (#41).
+      - name: Test report
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/junit_report.py --require-results
       - name: Coverage summary
         if: always()
         run: |
@@ -205,6 +211,9 @@ jobs:
         with:
           path: ~/.konan
           key: ${{ steps.native-tests.outcome == 'success' && steps.konan.outputs.key || format('{0}-partial-{1}', steps.konan.outputs.key, github.run_id) }}
+      - name: Test report
+        if: ${{ !cancelled() && steps.native-tests.outcome != 'skipped' }}
+        run: python3 .github/scripts/junit_report.py --require-results
       - name: Generate Xcode project
         run: brew install xcodegen && xcodegen generate --spec iosApp/project.yml --project iosApp
       # The Xcode build phase invokes Gradle (embedAndSignAppleFrameworkForXcode), so this also

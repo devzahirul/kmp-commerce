@@ -13,3 +13,6 @@ iosApp/iosApp.xcodeproj/
 .cxx/
 *.keystore
 *.jks
+
+# Python bytecode from running the CI script tests
+__pycache__/

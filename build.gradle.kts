@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.sqldelight) apply false
     alias(libs.plugins.ktlint) apply false
     alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.test.retry) apply false
     alias(libs.plugins.kover)
 }
 
@@ -38,6 +39,27 @@ subprojects {
         dependsOn(tasks.withType<dev.detekt.gradle.Detekt>().matching { it.name.endsWith("SourceSet") })
     }
     tasks.matching { it.name == "check" }.configureEach { dependsOn("detekt") }
+}
+
+// Flaky-test policy (#41). On CI a failed test is retried once to *classify* it, never to pass:
+// failOnPassedAfterRetry keeps the build red, and the report marks the test as flaky instead of as a
+// regression. Retrying to green would hide real races in the debounce, idempotency and flow code.
+// Locally there are no retries, so a failure shows at once. mergeReruns writes a retried test as one
+// <testcase> with <flakyFailure>/<rerunFailure> children, which .github/scripts/junit_report.py reads.
+val isCi = providers.environmentVariable("CI").isPresent
+subprojects {
+    apply(plugin = "org.gradle.test-retry")
+    tasks.withType<Test>().configureEach {
+        extensions.configure<org.gradle.testretry.TestRetryTaskExtension> {
+            maxRetries.set(if (isCi) 1 else 0)
+            // More than 5 failures means a broken build, not flakiness: don't spend CI time retrying.
+            maxFailures.set(5)
+            failOnPassedAfterRetry.set(true)
+        }
+    }
+    tasks.withType<AbstractTestTask>().configureEach {
+        reports.junitXml.mergeReruns.set(true)
+    }
 }
 
 // Aggregated coverage across all non-UI-shell modules. The gate is enforced in CI (`koverVerify`).
