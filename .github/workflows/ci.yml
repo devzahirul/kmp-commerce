@@ -40,8 +40,52 @@ env:
   JAVA_VERSION: "21"
 
 jobs:
+  # Path-aware CI (#40). Decides which jobs a PR can affect, so a docs-only PR does not spend ~25 min of
+  # runners. Workflow-level `paths:` filters are deliberately not used: a skipped workflow never reports
+  # its checks, so a required check would stay pending forever. Here the jobs are skipped and
+  # `ci-gate` still reports. Pushes to main, schedules and manual runs always run everything.
+  changes:
+    name: Detect affected areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.areas.outputs.build }}
+      ios: ${{ steps.areas.outputs.ios }}
+    steps:
+      # For pull_request the checkout is GitHub's merge commit: parent 1 is the base branch tip, so
+      # `HEAD^1..HEAD` is exactly what the PR would change on main. Depth 2 fetches that parent.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 3 ]; then
+            git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+          else
+            : > "$RUNNER_TEMP/changed.txt" # not a PR merge commit: an empty list runs everything
+          fi
+          .github/scripts/changed-areas.sh < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "### Affected areas"
+            echo
+            echo '```'
+            .github/scripts/changed-areas.sh < "$RUNNER_TEMP/changed.txt"
+            echo '```'
+            echo "<details><summary>$(wc -l < "$RUNNER_TEMP/changed.txt") changed file(s)</summary>"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/changed.txt"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   static-analysis:
     name: Static analysis (ktlint, detekt)
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -53,9 +97,12 @@ jobs:
       # Also validates gradle-wrapper.jar checksums against Gradle's published list.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: ./gradlew ktlintCheck detekt --continue
-      # Tests the ci-gate verdict logic and that ci-gate's `needs` lists every job in this file.
+      # Tests the CI helper scripts: the ci-gate verdict (incl. that its `needs` lists every job in this
+      # file) and the path classification used by the `changes` job.
       - name: Test CI scripts
-        run: .github/scripts/ci-gate.test.sh
+        run: |
+          .github/scripts/ci-gate.test.sh
+          .github/scripts/changed-areas.test.sh
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -64,6 +111,8 @@ jobs:
 
   test:
     name: Unit, integration & UI tests (JVM) + coverage
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -100,6 +149,8 @@ jobs:
 
   android:
     name: Android (lint, debug + minified release build)
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -124,6 +175,8 @@ jobs:
 
   ios:
     name: iOS (native tests, framework, Xcode build)
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -174,7 +227,7 @@ jobs:
   # pending forever. Every other job MUST be listed in `needs` (the script fails otherwise).
   ci-gate:
     name: ci-gate
-    needs: [static-analysis, test, android, ios]
+    needs: [changes, static-analysis, test, android, ios]
     # `always()`, not the default `success()`: when a needed job fails, a gate with the default
     # condition is *skipped*, and GitHub treats a skipped required check as passing. With
     # `!cancelled()` a cancelled run would skip the gate in the same way. The gate must always
