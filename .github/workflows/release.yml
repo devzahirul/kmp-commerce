@@ -124,6 +124,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: true
+      # Read-only: tag runs restore the cache main's CI saved (#39); without it this job starts cold.
+      - name: Restore Kotlin/Native cache
+        uses: ./.github/actions/kotlin-native-cache
       - run: brew install xcodegen && xcodegen generate --spec iosApp/project.yml --project iosApp
       # Device/App Store builds need an Apple signing identity; until one is configured the release
       # ships a simulator .app (drag onto a simulator to run) so reviewers can try the build.

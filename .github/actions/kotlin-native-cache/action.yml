@@ -1,0 +1,42 @@
+# Restores ~/.konan: the Kotlin/Native compiler, LLVM/sysroot and, most importantly, the compiler
+# caches K/N builds for every dependency klib on the first debug link. Cold, that work took 13.6 min
+# of a 18.5 min Gradle step; warm, the whole step takes under a minute (#39).
+#
+# Key design:
+# - The prefix carries the Kotlin version, because the compiler and its caches are per version. On a
+#   Kotlin bump, nothing stale is restored, and the size of one cache line stays bounded.
+# - The suffix hashes everything that decides which klibs get cached: the version catalog and the
+#   build scripts. A dependency change misses the exact key but falls back (restore-keys) to the
+#   newest cache for the same Kotlin version, so only the delta is rebuilt.
+# Saving is done by the caller with actions/cache/save, using the `key` output (see ci.yml).
+name: Kotlin/Native cache (restore)
+description: Restores ~/.konan for the current Kotlin version and dependency set.
+outputs:
+  key:
+    description: Exact cache key for this dependency set; pass it to actions/cache/save.
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: "'true' when the exact key was restored (no save needed)."
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        DEPS_HASH: ${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', 'gradle.properties') }}
+      run: |
+        kotlin=$(sed -nE 's/^kotlin[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' gradle/libs.versions.toml)
+        if [ -z "$kotlin" ]; then
+          echo "::error::Could not read the kotlin version from gradle/libs.versions.toml"
+          exit 1
+        fi
+        prefix="konan-${RUNNER_OS}-${RUNNER_ARCH}-kotlin${kotlin}-"
+        echo "prefix=$prefix" >>"$GITHUB_OUTPUT"
+        echo "key=${prefix}${DEPS_HASH}" >>"$GITHUB_OUTPUT"
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.konan
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}

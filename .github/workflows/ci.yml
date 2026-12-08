@@ -15,6 +15,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # GitHub evicts caches not used for 7 days, and a cold Kotlin/Native cache costs ~14 min (#39).
+  # Two runs a week keep main's caches warm when nothing merges. They also catch runner-image drift
+  # (a new Xcode or macOS image) before it lands on someone's PR.
+  schedule:
+    - cron: "17 4 * * 1,4"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -128,13 +133,25 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Cache Kotlin/Native toolchain
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Kotlin/Native cache
+        id: konan
+        uses: ./.github/actions/kotlin-native-cache
+      # Runs the full commonTest suite on Kotlin/Native (different memory model, different stdlib).
+      - name: Kotlin/Native tests
+        id: native-tests
+        run: ./gradlew iosSimulatorArm64Test --continue
+      # Saved right after the step that fills ~/.konan, and also when that step fails. actions/cache
+      # saves only on success, so before this change each red run on main was cold (~14 min).
+      # - Only main (push/schedule) writes. A PR cache is visible to that PR alone, and at ~0.5 GB
+      #   each, PR caches would push main's cache out of the repo's cache budget. PRs restore main's.
+      # - A red run saves under a run-scoped key: the next run still starts warm (restore-keys), but a
+      #   possibly incomplete ~/.konan never takes the exact key.
+      - name: Save Kotlin/Native cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.konan.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
-      # Runs the full commonTest suite on Kotlin/Native (different memory model, different stdlib).
-      - run: ./gradlew iosSimulatorArm64Test --continue
+          key: ${{ steps.native-tests.outcome == 'success' && steps.konan.outputs.key || format('{0}-partial-{1}', steps.konan.outputs.key, github.run_id) }}
       - name: Generate Xcode project
         run: brew install xcodegen && xcodegen generate --spec iosApp/project.yml --project iosApp
       # The Xcode build phase invokes Gradle (embedAndSignAppleFrameworkForXcode), so this also
