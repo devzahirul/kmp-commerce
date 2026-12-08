@@ -21,6 +21,8 @@ while IFS= read -r path || [ -n "$path" ]; do
     # Source sets can bundle any file type as a resource, so anything under src/ is a build input,
     # even *.md.
     */src/* | src/*) build=true ;;
+    # Generated from the build and checked by verifyModuleGraph (#43): a hand edit must be caught.
+    docs/architecture/module-graph.md) build=true ;;
     # Read by no CI job: docs, repository metadata and the release workflow (checked by #49, not ci.yml).
     *.md | docs/* | LICENSE* | .gitignore | .gitattributes | \
       .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS | .github/dependabot.yml | \

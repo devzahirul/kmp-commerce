@@ -21,6 +21,8 @@ dependencies {
     compileOnly(libs.kotlin.gradle.plugin)
     compileOnly(libs.compose.gradle.plugin)
     compileOnly(libs.compose.compiler.gradle.plugin)
+
+    testImplementation(kotlin("test-junit"))
 }
 
 gradlePlugin {
@@ -36,6 +38,10 @@ gradlePlugin {
         register("kmpFeature") {
             id = "commerce.kmp.feature"
             implementationClass = "KmpFeatureConventionPlugin"
+        }
+        register("moduleGraph") {
+            id = "commerce.module-graph"
+            implementationClass = "ModuleGraphConventionPlugin"
         }
         register("androidApplication") {
             id = "commerce.android.application"

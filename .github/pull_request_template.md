@@ -7,6 +7,6 @@
 ## Checklist
 - [ ] Tests written first and failing before the fix/feature
 - [ ] `./gradlew ktlintCheck detekt desktopTest testAndroidHostTest koverVerify` passes locally
-- [ ] Architecture boundaries respected (feature -> domain only; no feature -> feature except declared)
+- [ ] If module dependencies changed: `./gradlew writeModuleGraph` run (boundaries are enforced by `verifyModuleGraph`)
 - [ ] Accessibility: content descriptions / semantics for new UI
 - [ ] ADR added or updated if a significant decision was made
