@@ -36,6 +36,7 @@ expect "unknown path fails open" "true true" some/new/thing.yaml
 expect "docs + Kotlin runs all" "true true" README.md core/model/src/commonMain/kotlin/M.kt
 expect "docs + iOS runs iOS" "false true" README.md iosApp/iosApp/iOSApp.swift
 expect "markdown bundled as a resource runs all" "true true" feature/catalog/src/commonMain/composeResources/files/terms.md
+expect "generated module graph doc runs all" "true true" docs/architecture/module-graph.md
 expect "empty diff fails open" "true true"
 expect "path with spaces" "true true" "core/model/src/commonMain/resources/a b.txt"
 

@@ -49,7 +49,9 @@ flowchart TB
 * **Unidirectional data flow.** Each screen has one `StateFlow<UiState>` and one `onAction(Action)`
   ([ADR-0004](docs/adr/0004-architecture-udf.md)).
 * **Feature boundaries.** Features depend on domain interfaces only, so a screen cannot touch
-  the database or HTTP ([ADR-0003](docs/adr/0003-modularization.md)).
+  the database or HTTP ([ADR-0003](docs/adr/0003-modularization.md)). The build enforces this
+  (`./gradlew verifyModuleGraph`). The real graph is generated in
+  [`docs/architecture/module-graph.md`](docs/architecture/module-graph.md).
 * **Typed errors.** Failures are `AppResult`/`AppError` values, not exceptions.
 * **Money.** Amounts are `Long` minor units, and one `PriceCalculator` is shared by the client and
   the server ([ADR-0011](docs/adr/0011-money-and-pricing.md)).

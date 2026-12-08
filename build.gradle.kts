@@ -12,6 +12,8 @@ plugins {
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.test.retry) apply false
     alias(libs.plugins.kover)
+    // ADR-0003 module boundaries: `verifyModuleGraph` (part of `check`) and `writeModuleGraph` (#43).
+    id("commerce.module-graph")
 }
 
 val ktlintVersion = libs.versions.ktlint.cli.get()
