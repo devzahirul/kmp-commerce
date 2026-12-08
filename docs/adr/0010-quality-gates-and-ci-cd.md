@@ -45,6 +45,19 @@ rejected because a skipped workflow never reports its required check.
 `dorny/paths-filter` was rejected because a 15-line tested script removes a third-party dependency
 from the trust chain.
 
+**Test results in the PR** (#41). `.github/scripts/junit_report.py`, which uses only the standard
+library, reads Gradle's JUnit XML after the JVM, Android-host and Kotlin/Native test steps:
+- the job summary gets per-task counts (tests, passed, failed, skipped, flaky) and every failure
+  with its message;
+- the failing test line gets an `::error` annotation, resolved from JVM or native stack frames,
+  deduplicated across platforms and capped at GitHub's 10 per step;
+- a job with **zero** results fails.
+
+**Flaky-test policy:** on CI, `org.gradle.test-retry` retries a failed test once, with
+`failOnPassedAfterRetry`. A flake therefore still fails the build, and it is reported as flaky
+rather than as a regression. Locally there are no retries. Build scans are not published yet,
+because that needs the owner to accept Gradle's terms of use.
+
 **CD (`release.yml`)** on `v*.*.*` tags: re-verify, then build Android APK/AAB (signed if secrets
 exist), desktop installers on Linux/macOS/Windows, an iOS simulator app, and publish a GitHub
 Release with generated notes. Version comes from the tag.
