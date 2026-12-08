@@ -33,6 +33,18 @@ Why one aggregate check rather than marking each job required:
 
 The `main` ruleset requiring `ci-gate` must be applied in the repository settings (tracked in #33).
 
+**Path-aware jobs** (#40). A `changes` job classifies the PR's diff (merge commit vs. its base
+parent) with `.github/scripts/changed-areas.sh`:
+- docs and repository metadata skip every job;
+- `iosApp/` alone runs only iOS;
+- anything else runs everything. That includes any unknown path: the classifier is an explicit
+  skip-allowlist, so it fails open.
+
+Pushes to `main`, schedules and manual runs always run everything. Workflow-level `paths:` was
+rejected because a skipped workflow never reports its required check.
+`dorny/paths-filter` was rejected because a 15-line tested script removes a third-party dependency
+from the trust chain.
+
 **CD (`release.yml`)** on `v*.*.*` tags: re-verify, then build Android APK/AAB (signed if secrets
 exist), desktop installers on Linux/macOS/Windows, an iOS simulator app, and publish a GitHub
 Release with generated notes. Version comes from the tag.

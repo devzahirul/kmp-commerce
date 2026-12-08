@@ -105,7 +105,8 @@ conflicts.
 ## CI/CD
 
 * **`ci.yml`** runs on every PR and every push to `main`, as four parallel jobs, followed by
-  `ci-gate`, the single status check `main` requires, which passes only if all four did:
+  `ci-gate`, the single status check `main` requires, which passes only if all four did. On PRs,
+  jobs that the diff cannot affect are skipped (docs-only PRs run none):
   * static analysis;
   * JVM tests plus the coverage gate (a summary appears on the job page);
   * an Android lint, debug and **minified release** build;
