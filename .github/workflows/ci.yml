@@ -1,4 +1,5 @@
-# Continuous integration. Every job is a required status check on `main` (see docs/adr/0010-quality-gates-and-ci-cd.md).
+# Continuous integration. `main` requires exactly one status check, `ci-gate`, which aggregates every
+# job below (see docs/adr/0010-quality-gates-and-ci-cd.md and issue #33).
 #
 # Design:
 # - Fast feedback first: static analysis and JVM tests run on cheap Linux runners in parallel.
@@ -47,6 +48,9 @@ jobs:
       # Also validates gradle-wrapper.jar checksums against Gradle's published list.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: ./gradlew ktlintCheck detekt --continue
+      # Tests the ci-gate verdict logic and that ci-gate's `needs` lists every job in this file.
+      - name: Test CI scripts
+        run: .github/scripts/ci-gate.test.sh
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -147,3 +151,28 @@ jobs:
         with:
           name: ios-test-reports
           path: "**/build/reports/tests/**"
+
+  # The only required status check on `main`. Requiring each job instead is fragile: renaming a job
+  # silently drops its required check, and a job skipped by a path filter (#40) leaves its check
+  # pending forever. Every other job MUST be listed in `needs` (the script fails otherwise).
+  ci-gate:
+    name: ci-gate
+    needs: [static-analysis, test, android, ios]
+    # `always()`, not the default `success()`: when a needed job fails, a gate with the default
+    # condition is *skipped*, and GitHub treats a skipped required check as passing. With
+    # `!cancelled()` a cancelled run would skip the gate in the same way. The gate must always
+    # produce a verdict.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Verify every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: .github/scripts/ci-gate.sh .github/workflows/ci.yml ci-gate
