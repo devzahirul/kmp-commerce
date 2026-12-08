@@ -135,7 +135,9 @@ docs/adr/     .github/workflows/
 
 ## Roadmap
 
-Planned work is tracked in [GitHub issues](https://github.com/devzahirul/kmp-commerce/issues):
+Planned work is tracked in [GitHub issues](https://github.com/devzahirul/kmp-commerce/issues). The CI/CD plan, with the evidence behind it, is in [`docs/roadmap/ci-cd.md`](docs/roadmap/ci-cd.md).
+
+Other planned work:
 
 * the real backend, with consumer-driven contract tests;
 * payments (Stripe SDK on each platform);
