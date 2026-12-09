@@ -58,9 +58,25 @@ library, reads Gradle's JUnit XML after the JVM, Android-host and Kotlin/Native 
 rather than as a regression. Locally there are no retries. Build scans are not published yet,
 because that needs the owner to accept Gradle's terms of use.
 
-**CD (`release.yml`)** on `v*.*.*` tags: re-verify, then build Android APK/AAB (signed if secrets
-exist), desktop installers on Linux/macOS/Windows, an iOS simulator app, and publish a GitHub
-Release with generated notes. Version comes from the tag.
+**CD** (#49) on `v*.*.*` tags. `release.yml`:
+1. checks that the tag's commit is on `main`;
+2. calls the reusable, **read-only** `release-build.yml`, which re-verifies and then builds the
+   Android APK/AAB (signed if secrets exist), desktop installers on Linux/macOS/Windows and an iOS
+   simulator app;
+3. a separate `publish` job, the only one with `contents: write`, creates or updates a **draft**
+   release (`--clobber` on re-run; pre-release when the version has a suffix).
+
+Version comes from the tag.
+
+**Release dry run.** `release.yml` had never run before this. Its first real tag would have been its
+first test, and it would have failed: Compose Desktop validates `packageVersion` while configuring
+`:shared`, and `1.0.0-rc.1` is not a valid installer version. So CI's `release-dry-run` job calls the
+same `release-build.yml` with no secrets and a `0.1.0-dryrun.<run>` version, which exercises
+`DesktopPackageVersion` (semver → numeric installer version). It runs:
+- on PRs that touch release inputs (the release workflows, build-logic, the app/packaging build
+  files, the setup action, the Gradle wrapper);
+- on the scheduled runs and on manual runs;
+- not on every merge, because it is a cold 3-OS build.
 
 **Supply-chain hygiene:**
 - actions pinned to commit SHAs;
