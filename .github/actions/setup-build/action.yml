@@ -1,0 +1,36 @@
+# JDK + Gradle for every build job (#35), so a version bump touches one file instead of eight.
+# The caller checks out first (with persist-credentials: false); local actions live in the checkout.
+name: Set up build (JDK + Gradle)
+description: Installs the project JDK and configures Gradle with the requested cache policy.
+inputs:
+  java-version:
+    description: JDK feature version (single source of truth for CI and release).
+    default: "21"
+  gradle-cache:
+    description: >-
+      'default': setup-gradle's policy (main writes, other refs read only).
+      'disabled': no Gradle cache at all. Release builds use this: published artifacts must not
+      depend on a cache another workflow wrote (zizmor cache-poisoning).
+    default: default
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+    - name: Check gradle-cache input
+      if: inputs.gradle-cache != 'default' && inputs.gradle-cache != 'disabled'
+      shell: bash
+      env:
+        VALUE: ${{ inputs.gradle-cache }}
+      run: |
+        echo "::error::setup-build: gradle-cache must be 'default' or 'disabled', got '$VALUE'"
+        exit 1
+    # Also validates gradle-wrapper.jar checksums against Gradle's published list.
+    - if: inputs.gradle-cache == 'default'
+      uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+    - if: inputs.gradle-cache == 'disabled'
+      uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      with:
+        cache-disabled: true

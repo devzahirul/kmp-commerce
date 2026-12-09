@@ -62,9 +62,27 @@ because that needs the owner to accept Gradle's terms of use.
 exist), desktop installers on Linux/macOS/Windows, an iOS simulator app, and publish a GitHub
 Release with generated notes. Version comes from the tag.
 
-**Supply-chain hygiene:** actions pinned to commit SHAs; `permissions: contents: read` by
-default, write only in the publish job; Gradle wrapper validated by `setup-gradle`; secrets only
-via encrypted secrets; Dependabot for Gradle and Actions; Gradle cache written only from `main`.
+**Supply-chain hygiene:**
+- actions pinned to commit SHAs;
+- `permissions: contents: read` by default, write only in the publish job;
+- Gradle wrapper validated by `setup-gradle`;
+- secrets only via encrypted secrets;
+- Dependabot for Gradle and Actions, with a **7-day cooldown** (security updates are exempt);
+- Gradle cache written only from `main`.
+
+**Workflow hygiene** (#35):
+- Every checkout sets `persist-credentials: false`, so later steps and artifacts can't read the token.
+- JDK and Gradle setup live in one composite action, `.github/actions/setup-build`, which is the
+  single source of the JDK version.
+- A `workflow-lint` job runs on every PR and is gated by `ci-gate`:
+  - **actionlint** checks syntax, expressions and shellcheck on `run:` blocks;
+  - **zizmor** is a security audit that fails at medium severity or above.
+- Neither linter uses a third-party action:
+  - actionlint is `go install`ed at an exact version, verified by sum.golang.org;
+  - zizmor is pip-installed with `--require-hashes` from `.github/linters/requirements.txt`.
+- **Release builds use no caches.** Neither the Gradle cache nor `~/.konan` is restored, because
+  a published artifact must not depend on a cache another workflow wrote (zizmor
+  `cache-poisoning`). The cost is a cold build per release, which is rare.
 
 ## Alternatives considered
 - **Bitrise / Codemagic** — strong mobile tooling, but another vendor; GitHub Actions is where the

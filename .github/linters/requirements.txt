@@ -1,0 +1,8 @@
+# Workflow linters for the `workflow-lint` job (#35), pinned by version AND hash: pip refuses any other
+# file (--require-hashes). Hashes from PyPI for zizmor 1.33.1's wheels: Linux x86_64/aarch64 (CI) and
+# macOS arm64/x86_64 (local runs). actionlint comes from `go install`, verified by sum.golang.org.
+zizmor==1.33.1 \
+    --hash=sha256:49eb92a95347e7da58c3123e4d5b297dbb6fe8ecc328e9db68df14c08e25e151 \
+    --hash=sha256:0927b0f2f86d67a98444ae7fe2529963e29ffc3acff73e588f479f33361c926c \
+    --hash=sha256:eaaeb5c4c4947fe4a29d69e90f45cd31bd68a7cb99f3171e4d32199761cb8aba \
+    --hash=sha256:f4458e4d845075a2238aee01874d1fbab4e4ba3983d844415dcb4f7bcd61ee08

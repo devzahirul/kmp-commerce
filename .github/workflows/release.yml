@@ -4,6 +4,8 @@
 # - Android signing material lives only in GitHub encrypted secrets and is decoded to the runner's
 #   temp dir. Without secrets the build still succeeds and ships *unsigned* artifacts, so forks
 #   can run the pipeline end to end.
+# - No caches (Gradle or Kotlin/Native): published artifacts are built from a clean state, never from
+#   a cache another workflow wrote (#35, zizmor cache-poisoning).
 # - Store uploads (Play / App Store Connect) are intentionally out of scope for the mock-backend
 #   phase; they slot in as extra jobs gated on their own secrets (see docs/adr/0010-quality-gates-and-ci-cd.md).
 name: Release
@@ -26,7 +28,6 @@ env:
     -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
     -Dorg.gradle.internal.repository.max.retries=8
     -Dorg.gradle.internal.repository.initial.backoff=2000
-  JAVA_VERSION: "21"
 
 jobs:
   verify:
@@ -35,13 +36,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
         with:
-          cache-read-only: true
+          gradle-cache: disabled
       - run: ./gradlew ktlintCheck detekt verifyModuleGraph desktopTest testAndroidHostTest koverVerify
 
   android:
@@ -51,13 +50,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
         with:
-          cache-read-only: true
+          gradle-cache: disabled
       - name: Decode signing keystore (if configured)
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -96,13 +93,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
         with:
-          cache-read-only: true
+          gradle-cache: disabled
       - shell: bash
         run: ./gradlew :shared:packageDistributionForCurrentOS -Pcommerce.versionName="${GITHUB_REF_NAME#v}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -117,16 +112,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
         with:
-          cache-read-only: true
-      # Read-only: tag runs restore the cache main's CI saved (#39); without it this job starts cold.
-      - name: Restore Kotlin/Native cache
-        uses: ./.github/actions/kotlin-native-cache
+          gradle-cache: disabled
+      # No ~/.konan cache here on purpose (#35): a release must not run a compiler toolchain restored
+      # from a cache another workflow wrote. The cold start (~15 min) is the price of a clean build.
       - run: brew install xcodegen && xcodegen generate --spec iosApp/project.yml --project iosApp
       # Device/App Store builds need an Apple signing identity; until one is configured the release
       # ships a simulator .app (drag onto a simulator to run) so reviewers can try the build.
@@ -151,6 +143,8 @@ jobs:
       contents: write # the only job allowed to write: creates the release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
@@ -159,6 +153,13 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          find dist -type f -print
+          # An array, not $(find ...): file names with spaces must stay one argument (SC2046).
+          mapfile -t assets < <(find dist -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.zip' \
+            -o -name '*.dmg' -o -name '*.msi' -o -name '*.deb' -o -name 'mapping.txt' \) | sort)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "::error::No release assets found in dist/"
+            exit 1
+          fi
+          printf 'Asset: %s\n' "${assets[@]}"
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            --title "KMP Commerce $GITHUB_REF_NAME" $(find dist -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.zip' -o -name '*.dmg' -o -name '*.msi' -o -name '*.deb' -o -name 'mapping.txt' \))
+            --title "KMP Commerce $GITHUB_REF_NAME" "${assets[@]}"

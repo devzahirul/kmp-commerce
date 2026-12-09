@@ -37,7 +37,6 @@ env:
     -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
     -Dorg.gradle.internal.repository.max.retries=8
     -Dorg.gradle.internal.repository.initial.backoff=2000
-  JAVA_VERSION: "21"
 
 jobs:
   # Path-aware CI (#40). Decides which jobs a PR can affect, so a docs-only PR does not spend ~25 min of
@@ -82,6 +81,37 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Lints and security-audits the workflows themselves (#35). It always runs (under a minute) because a
+  # broken or unsafe workflow is exactly what path filters would otherwise let through.
+  # - actionlint: expression/syntax errors and shellcheck on every `run:` block.
+  # - zizmor: Actions security (template injection, token persistence, cache poisoning, permissions,
+  #   impostor commits behind SHA pins). It fails on medium severity or above; "help"-level hints are
+  #   not gating.
+  # Both are pinned without third-party actions: actionlint via `go install` (sum.golang.org verifies
+  # it), zizmor via pip --require-hashes (.github/linters/requirements.txt).
+  workflow-lint:
+    name: Workflow lint (actionlint, zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned linters
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          python3 -m venv "$RUNNER_TEMP/lint-venv"
+          "$RUNNER_TEMP/lint-venv/bin/pip" install --quiet --require-hashes -r .github/linters/requirements.txt
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/lint-venv/bin" >> "$GITHUB_PATH"
+      - name: actionlint
+        run: actionlint -color
+      - name: zizmor
+        # Online audits (impostor-commit, known-vulnerable-actions) query the GitHub API read-only.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --min-severity medium --format github .github/
+
   static-analysis:
     name: Static analysis (ktlint, detekt)
     needs: changes
@@ -90,12 +120,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      # Also validates gradle-wrapper.jar checksums against Gradle's published list.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
       # verifyModuleGraph enforces ADR-0003's module boundaries (#43); build-logic tests cover its rules.
       - run: ./gradlew ktlintCheck detekt verifyModuleGraph :build-logic:convention:test --continue
       # Tests the CI helper scripts: the ci-gate verdict (incl. that its `needs` lists every job in this
@@ -122,11 +149,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
       # desktopTest = the shared commonTest suite + Compose UI tests + E2E journey on the JVM.
       # testAndroidHostTest = the same commonTest suite against the Android variant of each module.
       - run: ./gradlew desktopTest testAndroidHostTest koverXmlReport koverHtmlReport koverVerify --continue
@@ -165,11 +190,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
       # Building release on every PR catches R8/keep-rule breakage before it reaches a tag.
       - run: ./gradlew :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -191,11 +214,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
       - name: Restore Kotlin/Native cache
         id: konan
         uses: ./.github/actions/kotlin-native-cache
@@ -240,7 +261,7 @@ jobs:
   # pending forever. Every other job MUST be listed in `needs` (the script fails otherwise).
   ci-gate:
     name: ci-gate
-    needs: [changes, static-analysis, test, android, ios]
+    needs: [changes, workflow-lint, static-analysis, test, android, ios]
     # `always()`, not the default `success()`: when a needed job fails, a gate with the default
     # condition is *skipped*, and GitHub treats a skipped required check as passing. With
     # `!cancelled()` a cancelled run would skip the gate in the same way. The gate must always
