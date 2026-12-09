@@ -79,10 +79,30 @@ dependencies {
 val coverageExcludedClasses = arrayOf("*.BuildConfig", "*ComposableSingletons*", "*.generated.*", "*Database*Impl*")
 val coverageExcludedAnnotations = arrayOf("androidx.compose.runtime.Composable")
 
-// Per-module line-coverage floors (#42). They ratchet: each is set from coverage measured in CI,
-// raised when coverage improves, and never lowered without an ADR. Each module's `koverVerify`
-// checks its own floor, so a weak new module cannot hide behind the aggregate.
-val coverageFloors: Map<String, Int> = mapOf()
+// Per-module line-coverage floors (#42). They ratchet: each is coverage measured in CI (run 48244822667),
+// rounded down, raised when coverage improves, and never lowered without an ADR. Each module's
+// `koverVerify` checks its own floor, so a module can't hide behind the aggregate.
+// - A module's own report counts only its own tests. That's why model/common/database sit far below
+//   the 94.8% aggregate, where other modules' tests cover them; they are raised as their tests grow.
+// - Capped at 98: a floor of 100 turns any single uncovered line into a red build.
+// - :core:testing has none: it's test-support code with no tests of its own.
+val coverageFloors: Map<String, Int> = mapOf(
+    ":core:common" to 52,
+    ":core:data" to 98,
+    ":core:database" to 34,
+    ":core:designsystem" to 85,
+    ":core:domain" to 98,
+    ":core:mockbackend" to 95,
+    ":core:model" to 64,
+    ":core:navigation" to 91,
+    ":core:network" to 83,
+    ":feature:auth" to 95,
+    ":feature:cart" to 92,
+    ":feature:catalog" to 92,
+    ":feature:checkout" to 91,
+    ":feature:orders" to 93,
+    ":shared" to 83,
+)
 
 subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
