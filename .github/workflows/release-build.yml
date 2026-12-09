@@ -143,11 +143,16 @@ jobs:
       - name: Show jpackage logs
         if: failure()
         shell: bash
+        # `find`, not `shopt -s globstar`: macOS runs bash 3.2, which has no globstar.
         run: |
-          shopt -s globstar nullglob
-          for f in shared/build/compose/logs/**/*.txt; do
+          if [ ! -d shared/build/compose/logs ]; then
+            echo "No jpackage logs: packaging failed before jpackage ran (see the step above)."
+            exit 0
+          fi
+          find shared/build/compose/logs -type f -name '*.txt' | sort | while IFS= read -r f; do
             echo "::group::$f"; cat "$f"; echo "::endgroup::"
-            grep -iE "error|exception|invalid|cannot" "$f" | head -5 | sed "s|^|::error title=jpackage ($RUNNER_OS)::|" || true
+            { grep -iE "error|exception|invalid|cannot" "$f" || true; } | head -5 |
+              sed "s|^|::error title=jpackage ($RUNNER_OS)::|"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
