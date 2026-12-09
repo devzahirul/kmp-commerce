@@ -139,6 +139,16 @@ jobs:
           gradle-cache: disabled
       - shell: bash
         run: ./gradlew :shared:packageDistributionForCurrentOS -Pcommerce.versionName="$VERSION"
+      # jpackage writes its real error to a log file, not to the Gradle output: print it on failure.
+      - name: Show jpackage logs
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          for f in shared/build/compose/logs/**/*.txt; do
+            echo "::group::$f"; cat "$f"; echo "::endgroup::"
+            grep -iE "error|exception|invalid|cannot" "$f" | head -5 | sed "s|^|::error title=jpackage ($RUNNER_OS)::|" || true
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-desktop-${{ matrix.os }}
