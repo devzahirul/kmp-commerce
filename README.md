@@ -120,7 +120,8 @@ conflicts.
 
   It then publishes a GitHub Release.
 * **Hardening.**
-  * Actions are pinned to commit SHAs.
+  * Actions are pinned to commit SHAs. Workflows are linted (actionlint) and security-audited
+    (zizmor) on every PR. Checkouts never persist the token, and release builds use no caches.
   * The workflow token is read-only; only the publish job can write.
   * Dependabot keeps Gradle dependencies and Actions up to date.
   * The Gradle wrapper is validated.
