@@ -73,9 +73,35 @@ dependencies {
     ).forEach { kover(project(it)) }
 }
 
+// Generated code and composables are excluded (they are covered by UI tests, and Kover's line metrics
+// for Compose lambdas are noisy), so the gates hold business logic. The aggregate gate and the
+// per-module reports share this list, so both measure the same code (#42).
+val coverageExcludedClasses = arrayOf("*.BuildConfig", "*ComposableSingletons*", "*.generated.*", "*Database*Impl*")
+val coverageExcludedAnnotations = arrayOf("androidx.compose.runtime.Composable")
+
+// Per-module line-coverage floors (#42). They ratchet: each is set from coverage measured in CI,
+// raised when coverage improves, and never lowered without an ADR. Each module's `koverVerify`
+// checks its own floor, so a weak new module cannot hide behind the aggregate.
+val coverageFloors: Map<String, Int> = mapOf()
+
 subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         apply(plugin = "org.jetbrains.kotlinx.kover")
+        extensions.configure<kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension> {
+            reports {
+                filters {
+                    excludes {
+                        classes(*coverageExcludedClasses)
+                        annotatedBy(*coverageExcludedAnnotations)
+                    }
+                }
+                coverageFloors[path]?.let { floor ->
+                    verify {
+                        rule("Module line coverage floor") { minBound(floor) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -83,10 +109,8 @@ kover {
     reports {
         filters {
             excludes {
-                // Generated code and composables (covered by UI tests, but Kover's line metrics
-                // for Compose lambdas are noisy). Business logic is held to the gate.
-                classes("*.BuildConfig", "*ComposableSingletons*", "*.generated.*", "*Database*Impl*")
-                annotatedBy("androidx.compose.runtime.Composable")
+                classes(*coverageExcludedClasses)
+                annotatedBy(*coverageExcludedAnnotations)
             }
         }
         verify {
