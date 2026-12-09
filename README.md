@@ -113,12 +113,14 @@ conflicts.
   * JVM tests plus the coverage gate (a summary appears on the job page);
   * an Android lint, debug and **minified release** build;
   * on macOS: iOS native tests, the framework link and an Xcode build.
-* **`release.yml`** runs when you push a tag `vX.Y.Z`. It re-verifies, then builds:
+* **`release.yml`** runs when you push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) on a commit that is on
+  `main`. Through `release-build.yml`, which CI also dry-runs whenever release inputs change, it
+  re-verifies and then builds:
   * an Android APK/AAB, signed when the signing secrets are configured;
   * desktop installers (deb, dmg, msi);
   * an iOS simulator app.
 
-  It then publishes a GitHub Release.
+  It then creates a **draft** GitHub Release for you to review and publish. Re-running it updates the draft.
 * **Hardening.**
   * Actions are pinned to commit SHAs. Workflows are linted (actionlint) and security-audited
     (zizmor) on every PR. Checkouts never persist the token, and release builds use no caches.

@@ -1,0 +1,176 @@
+# Builds every distributable for a version: Android APK + AAB, desktop installers (DEB, DMG, MSI) and
+# an iOS simulator app, after the full verification (#49).
+#
+# Called by:
+# - release.yml on a `vX.Y.Z` tag, with signing secrets: the real release;
+# - ci.yml (`release-dry-run`) with no secrets and `dry-run: true`. It proves the pipeline still works
+#   *before* a tag: on PRs touching release inputs, on the scheduled runs and on manual runs. Before
+#   this, release.yml had never run, and its first real run would have failed (pre-release versions
+#   broke the desktop configuration; see DesktopPackageVersion).
+#
+# Read-only on purpose: the only write (creating the release) lives in release.yml's publish job.
+# Keeping it out of this file lets ci.yml call it with a read-only token.
+#
+# No caches (Gradle or Kotlin/Native): distributables are built from a clean state, never from a cache
+# another workflow wrote (#35, zizmor cache-poisoning).
+name: Release build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Semantic version without the "v" (e.g. 1.2.0 or 1.2.0-rc.1).
+        type: string
+        required: true
+      version-code:
+        description: Android versionCode (monotonic).
+        type: string
+        required: true
+      dry-run:
+        description: Short artifact retention and no signing expected.
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  # Parallel cold-cache jobs can trip Maven Central rate limiting (HTTP 429, seen on the first run):
+  # retry downloads more patiently instead of failing the job.
+  GRADLE_OPTS: >-
+    -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
+    -Dorg.gradle.internal.repository.max.retries=8
+    -Dorg.gradle.internal.repository.initial.backoff=2000
+  VERSION: ${{ inputs.version }}
+  VERSION_CODE: ${{ inputs.version-code }}
+  RETENTION_DAYS: ${{ inputs.dry-run && '3' || '30' }}
+
+jobs:
+  verify:
+    name: Verify (full test suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate version inputs
+        run: |
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+          if ! [[ "$VERSION" =~ $semver ]]; then
+            echo "::error::version '$VERSION' is not semantic (MAJOR.MINOR.PATCH[-pre][+build])"
+            exit 1
+          fi
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] || [ "$VERSION_CODE" -gt 2100000000 ]; then
+            echo "::error::version-code '$VERSION_CODE' must be an integer in 1..2100000000 (Play limit)"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache: disabled
+      - run: >
+          ./gradlew ktlintCheck detekt verifyModuleGraph desktopTest testAndroidHostTest koverVerify
+          -Pcommerce.versionName="$VERSION"
+
+  android:
+    name: Android APK + AAB
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache: disabled
+      - name: Decode signing keystore (if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set - building unsigned Android artifacts."
+          fi
+      - name: Build
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >
+          ./gradlew :androidApp:assembleRelease :androidApp:bundleRelease
+          -Pcommerce.versionName="$VERSION" -Pcommerce.versionCode="$VERSION_CODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android
+          retention-days: ${{ env.RETENTION_DAYS }}
+          if-no-files-found: error
+          path: |
+            androidApp/build/outputs/apk/release/*.apk
+            androidApp/build/outputs/bundle/release/*.aab
+            androidApp/build/outputs/mapping/release/mapping.txt
+
+  desktop:
+    name: Desktop installer (${{ matrix.os }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache: disabled
+      - shell: bash
+        run: ./gradlew :shared:packageDistributionForCurrentOS -Pcommerce.versionName="$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-desktop-${{ matrix.os }}
+          retention-days: ${{ env.RETENTION_DAYS }}
+          if-no-files-found: error
+          path: shared/build/compose/binaries/main/*/*
+
+  ios:
+    name: iOS app (simulator build)
+    needs: verify
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache: disabled
+      - run: brew install xcodegen && xcodegen generate --spec iosApp/project.yml --project iosApp
+      # Device/App Store builds need an Apple signing identity; until one is configured the release
+      # ships a simulator .app (drag onto a simulator to run) so reviewers can try the build.
+      - run: |
+          set -o pipefail
+          xcodebuild build \
+            -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO | tail -n 100
+          cd build/ios/Build/Products/Release-iphonesimulator && zip -qr "$GITHUB_WORKSPACE/KMPCommerce-iOS-simulator.zip" iosApp.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-ios
+          retention-days: ${{ env.RETENTION_DAYS }}
+          if-no-files-found: error
+          path: KMPCommerce-iOS-simulator.zip

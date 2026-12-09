@@ -50,6 +50,7 @@ jobs:
     outputs:
       build: ${{ steps.areas.outputs.build }}
       ios: ${{ steps.areas.outputs.ios }}
+      release: ${{ steps.areas.outputs.release }}
     steps:
       # For pull_request the checkout is GitHub's merge commit: parent 1 is the base branch tip, so
       # `HEAD^1..HEAD` is exactly what the PR would change on main. Depth 2 fetches that parent.
@@ -66,12 +67,17 @@ jobs:
           else
             : > "$RUNNER_TEMP/changed.txt" # not a PR merge commit: an empty list runs everything
           fi
-          .github/scripts/changed-areas.sh < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+          # A push to main never dry-runs the release: the PR already did if release inputs changed,
+          # and the scheduled runs catch drift. Every other non-PR event runs everything.
+          .github/scripts/changed-areas.sh < "$RUNNER_TEMP/changed.txt" |
+            if [ "$EVENT" = push ]; then sed 's/^release=.*/release=false/'; else cat; fi |
+            tee "$RUNNER_TEMP/areas.txt" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/areas.txt"
           {
             echo "### Affected areas"
             echo
             echo '```'
-            .github/scripts/changed-areas.sh < "$RUNNER_TEMP/changed.txt"
+            cat "$RUNNER_TEMP/areas.txt"
             echo '```'
             echo "<details><summary>$(wc -l < "$RUNNER_TEMP/changed.txt") changed file(s)</summary>"
             echo
@@ -278,12 +284,26 @@ jobs:
           name: ios-test-reports
           path: "**/build/reports/tests/**"
 
+  # Proves the release pipeline still works before anyone pushes a tag (#49). It runs the same
+  # reusable workflow as release.yml, with no secrets (unsigned) and a pre-release version, which
+  # exercises the semver -> installer-version mapping. It runs on PRs that touch release inputs, on
+  # the scheduled runs and on manual runs, not on every merge: it is a cold 3-OS build. Read-only.
+  release-dry-run:
+    name: Release dry run
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
+    uses: ./.github/workflows/release-build.yml
+    with:
+      version: 0.1.0-dryrun.${{ github.run_id }}
+      version-code: ${{ github.run_number }}
+      dry-run: true
+
   # The only required status check on `main`. Requiring each job instead is fragile: renaming a job
   # silently drops its required check, and a job skipped by a path filter (#40) leaves its check
   # pending forever. Every other job MUST be listed in `needs` (the script fails otherwise).
   ci-gate:
     name: ci-gate
-    needs: [changes, workflow-lint, static-analysis, test, android, ios]
+    needs: [changes, workflow-lint, static-analysis, test, android, ios, release-dry-run]
     # `always()`, not the default `success()`: when a needed job fails, a gate with the default
     # condition is *skipped*, and GitHub treats a skipped required check as passing. With
     # `!cancelled()` a cancelled run would skip the gate in the same way. The gate must always
