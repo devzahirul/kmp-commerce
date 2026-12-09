@@ -16,6 +16,17 @@ not reproducible.
   root build wires all per-source-set tasks into it. Findings were fixed, not baselined.
 - **Kover** aggregated coverage, **≥ 85% lines** (currently ~95%); composables excluded because
   they are verified by UI tests and Kover line metrics for Compose lambdas are misleading.
+- **Per-module coverage floors** (#42) in `build.gradle.kts`. Each module's `koverVerify` checks its
+  own tests' line coverage against a floor:
+  - each floor is the value measured in CI, rounded down, capped at 98, with none for `:core:testing`;
+  - floors only ratchet up and are never lowered without an ADR;
+  - the composable/generated-code exclusions apply to every module as well as the aggregate.
+
+  Own-module coverage is stricter than the aggregate, where other modules' tests count. For example,
+  `:core:database` is 35% on its own but is exercised by `:core:data`'s SQLite tests.
+
+  `.github/scripts/coverage_report.py` puts a per-module table, with the delta against `main`'s last
+  green run, into the job summary. It uses a read-only token and posts no PR comment.
 - Android Lint with `abortOnError` and `checkDependencies`.
 
 **CI (`ci.yml`)** on every PR and push to `main`, four parallel jobs: static analysis; JVM tests +
