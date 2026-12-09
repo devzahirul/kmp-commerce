@@ -147,6 +147,9 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # download main's coverage-summary artifact as the PR baseline
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,19 +163,38 @@ jobs:
       - name: Test report
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/junit_report.py --require-results
-      - name: Coverage summary
-        if: always()
+      # Per-module coverage with the delta against main's last green run (#42). `koverXmlReport` runs in
+      # every module, so each writes its own report; the root report is the gated total. Floors are
+      # enforced by `koverVerify` above; this step only reports. The baseline is the
+      # `coverage-summary` artifact of main's latest successful CI run, read with the job's
+      # read-only token and validated as untrusted input by the script.
+      - name: Coverage report
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import xml.etree.ElementTree as ET, os
-          p = "build/reports/kover/report.xml"
-          if os.path.exists(p):
-              r = ET.parse(p).getroot()
-              print("| Counter | Covered |\n|---|---|")
-              for c in r.findall("counter"):
-                  m, cv = int(c.get("missed")), int(c.get("covered"))
-                  print(f"| {c.get('type')} | {cv / (m + cv) * 100:.1f}% |")
-          PY
+          args=(--out coverage.json)
+          if [ "$EVENT" = pull_request ]; then
+            run_id=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
+              --jq '.workflow_runs[0].id // empty' || true)
+            if [ -n "$run_id" ] && gh run download "$run_id" -R "$REPO" -n coverage-summary -D "$RUNNER_TEMP/baseline"; then
+              args+=(--baseline "$RUNNER_TEMP/baseline/coverage.json")
+            else
+              echo "::notice::No coverage baseline from main yet; reporting without deltas."
+            fi
+          fi
+          python3 .github/scripts/coverage_report.py "${args[@]}"
+      # The baseline for later PRs. Only main's runs are read as a baseline, but every run uploads, so a
+      # PR's numbers can be inspected too.
+      - name: Upload coverage summary
+        if: ${{ !cancelled() && hashFiles('coverage.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-summary
+          path: coverage.json
+          retention-days: 90
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
