@@ -7,7 +7,7 @@ class DesktopPackageVersionTest {
     @Test
     fun `plain versions pass through`() {
         assertEquals("1.2.3", DesktopPackageVersion.of("1.2.3"))
-        assertEquals("0.1.0", DesktopPackageVersion.of("0.1.0"))
+        assertEquals("1.0.0", DesktopPackageVersion.of("1.0.0"))
     }
 
     @Test
@@ -15,7 +15,7 @@ class DesktopPackageVersionTest {
         assertEquals("1.0.0", DesktopPackageVersion.of("1.0.0-rc.1"))
         assertEquals("1.2.3", DesktopPackageVersion.of("1.2.3+build.5"))
         assertEquals("2.0.0", DesktopPackageVersion.of("2.0.0-beta.2+sha.4e3f169"))
-        assertEquals("0.1.0", DesktopPackageVersion.of("0.1.0-dryrun.48245903557"))
+        assertEquals("1.0.0", DesktopPackageVersion.of("1.0.0-dryrun.48245903557"))
     }
 
     @Test
@@ -24,6 +24,14 @@ class DesktopPackageVersionTest {
         assertTrue("MSI installer limits" in e.message!!, e.message)
         DesktopPackageVersion.of("255.255.65535")
         assertFailsWith<IllegalArgumentException> { DesktopPackageVersion.of("1.0.65536") }
+    }
+
+    @Test
+    fun `major zero is rejected early with the macOS reason`() {
+        listOf("0.1.0", "0.9.9-rc.1", "0.0.1").forEach { v ->
+            val e = assertFailsWith<IllegalArgumentException>(v) { DesktopPackageVersion.of(v) }
+            assertTrue("jpackage requires the first version number to be at least 1" in e.message!!, e.message)
+        }
     }
 
     @Test
