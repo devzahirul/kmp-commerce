@@ -286,7 +286,7 @@ jobs:
 
   # Proves the release pipeline still works before anyone pushes a tag (#49). It runs the same
   # reusable workflow as release.yml, with no secrets (unsigned) and a pre-release version, which
-  # exercises the semver -> installer-version mapping. It runs on PRs that touch release inputs, on
+  # exercises the semver -> installer-version mapping (MAJOR >= 1: macOS jpackage rejects 0.x). It runs on PRs that touch release inputs, on
   # the scheduled runs and on manual runs, not on every merge: it is a cold 3-OS build. Read-only.
   release-dry-run:
     name: Release dry run
@@ -294,7 +294,7 @@ jobs:
     if: needs.changes.outputs.release == 'true'
     uses: ./.github/workflows/release-build.yml
     with:
-      version: 0.1.0-dryrun.${{ github.run_id }}
+      version: 1.0.0-dryrun.${{ github.run_id }}
       version-code: ${{ github.run_number }}
       dry-run: true
 

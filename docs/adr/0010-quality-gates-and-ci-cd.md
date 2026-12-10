@@ -82,8 +82,10 @@ Version comes from the tag.
 **Release dry run.** `release.yml` had never run before this. Its first real tag would have been its
 first test, and it would have failed: Compose Desktop validates `packageVersion` while configuring
 `:shared`, and `1.0.0-rc.1` is not a valid installer version. So CI's `release-dry-run` job calls the
-same `release-build.yml` with no secrets and a `0.1.0-dryrun.<run>` version, which exercises
-`DesktopPackageVersion` (semver → numeric installer version). It runs:
+same `release-build.yml` with no secrets and a `1.0.0-dryrun.<run>` version, which exercises
+`DesktopPackageVersion` (semver → numeric installer version). The dry run also showed that macOS
+jpackage rejects MAJOR 0 ("The first number in an app-version cannot be zero or negative"), so
+**release tags start at v1.0.0**, and a 0.x version now fails early on every OS with that reason. It runs:
 - on PRs that touch release inputs (the release workflows, build-logic, the app/packaging build
   files, the setup action, the Gradle wrapper);
 - on the scheduled runs and on manual runs;
