@@ -1,5 +1,6 @@
-# Continuous delivery: pushing a tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) builds every distributable and
-# publishes a *draft* GitHub Release that a human reviews and publishes (#49).
+# Continuous delivery: pushing a tag `vX.Y.Z` (or `vX.Y.Z-rc.N`), or running the "Tag release"
+# workflow from the Actions tab, builds every distributable and publishes a *draft* GitHub Release
+# that a human reviews and publishes (#49).
 #
 # - guard: the tag must point to a commit on main, so nothing is released from an unreviewed branch.
 # - build: .github/workflows/release-build.yml, the same workflow CI dry-runs on every change to the
@@ -18,6 +19,9 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # Started by tag-release.yml on the tag it just created (a tag made with the workflow token does
+  # not trigger `push`). The guard below refuses any run that is not on a version tag.
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -38,6 +42,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Run must be on a version tag
+        run: |
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            echo "::error::Release runs only on a tag vX.Y.Z (this run is on $GITHUB_REF). Use the Tag release workflow."
+            exit 1
+          fi
       - name: Tag commit must be reachable from main
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
