@@ -114,7 +114,8 @@ conflicts.
   * an Android lint, debug and **minified release** build;
   * on macOS: iOS native tests, the framework link and an Xcode build.
 * **`release.yml`** runs when you push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) on a commit that is on
-  `main`. Through `release-build.yml`, which CI also dry-runs whenever release inputs change, it
+  `main`, or when you run **Tag release** (`tag-release.yml`) from the Actions tab on `main` with a
+  version, which creates the tag on `main`'s tip and starts the release for you. Through `release-build.yml`, which CI also dry-runs whenever release inputs change, it
   re-verifies and then builds:
   * an Android APK/AAB, signed when the signing secrets are configured;
   * desktop installers (deb, dmg, msi);
