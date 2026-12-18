@@ -27,7 +27,7 @@ androidx-lifecycle = "2.11.0"
 androidx-navigation3 = "1.2.0"
 androidx-activity = "1.13.0"
 coil = "3.6.3"
-kermit = "2.2.0"
+kermit = "2.2.1"
 
 # --- Testing ---
 turbine = "1.2.1"
