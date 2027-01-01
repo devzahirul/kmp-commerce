@@ -17,7 +17,7 @@ jvmTarget = "17"
 # --- KotlinX ---
 coroutines = "1.11.0"
 serialization = "1.13.0"
-datetime = "0.8.0"
+datetime = "0.9.1"
 
 # --- Libraries ---
 ktor = "3.6.2"
